@@ -10,8 +10,8 @@ export const site = {
   // "https://<username>.github.io" and base "/".
   // For any other repo name (e.g. "portfolio"), use base "/portfolio".
   // With a custom domain, use "https://yourdomain.com" and base "/".
-  url: "https://risyadilmawan.github.io",
-  base: "/",
+  url: "https://risyadilmawan13.github.io",
+  base: "/Design-Portfolio",
 
   // ---- SEO / browser tab -------------------------------------
   title: "Muhamad Risyad Ilmawan — Product Designer",
