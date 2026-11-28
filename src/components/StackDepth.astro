@@ -1,0 +1,68 @@
+---
+// Depth for the stacked project panels: as the next project slides up,
+// the one underneath shrinks a little, rounds its corners and fades
+// into the dark, so the transition feels layered instead of flat.
+// Desktop only (where panels stack); off under reduced motion.
+---
+
+<style is:global>
+  @media (min-width: 900px) and (min-height: 640px) and (prefers-reduced-motion: no-preference) {
+    #projects .panel {
+      --p: 0; /* 0 = fully in view, 1 = fully covered by the next panel */
+      transform: scale(calc(1 - var(--p) * 0.08));
+      transform-origin: 50% 0%;
+      border-radius: calc(var(--p) * 28px);
+      overflow: hidden;
+      will-change: transform;
+    }
+    /* Dark veil that thickens as the panel is covered. */
+    #projects .panel::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: #000;
+      opacity: calc(var(--p) * 0.7);
+      pointer-events: none;
+      z-index: 5;
+    }
+  }
+</style>
+
+<script>
+  const stack = document.getElementById("projects");
+  const stacked = window.matchMedia("(min-width: 900px) and (min-height: 640px)");
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  if (stack) {
+    const panels = [...stack.querySelectorAll<HTMLElement>(".panel")];
+    let ticking = false;
+
+    const update = () => {
+      ticking = false;
+      if (!stacked.matches || reduce.matches) {
+        panels.forEach((p) => p.style.removeProperty("--p"));
+        return;
+      }
+      const h = panels[0]?.offsetHeight || window.innerHeight;
+      const start = stack.offsetTop;
+      panels.forEach((panel, i) => {
+        // How far the next panel (or the About section, for the last one)
+        // has slid over this one.
+        const covered = (window.scrollY - (start + i * h)) / h;
+        const p = Math.min(1, Math.max(0, covered));
+        panel.style.setProperty("--p", p.toFixed(3));
+      });
+    };
+
+    const onScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(update);
+      }
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    update();
+  }
+</script>
