@@ -1,15 +1,20 @@
 ---
 import { site } from "../site.config";
+import "@fontsource/unbounded/500.css";
+import "@fontsource/unbounded/700.css";
+import "@fontsource-variable/inter";
+import "@fontsource/space-mono/400.css";
 import "../styles/global.css";
 
 const { theme } = site;
 const themeVars = `
   --bg: ${theme.background};
+  --surface: ${theme.surface};
   --text: ${theme.text};
   --muted: ${theme.muted};
   --border: ${theme.border};
   --accent: ${theme.accent};
-  --font: "${theme.font}", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --accent-text: ${theme.accentText};
 `;
 ---
 
@@ -18,16 +23,16 @@ const themeVars = `
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content={theme.background} />
+    <meta name="color-scheme" content="dark" />
     <title>{site.title}</title>
     <meta name="description" content={site.description} />
     <meta property="og:title" content={site.title} />
     <meta property="og:description" content={site.description} />
     <meta property="og:type" content="website" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href={theme.fontUrl} />
   </head>
   <body>
+    <a class="skip-link" href="#main">Skip to content</a>
     <slot />
   </body>
 </html>

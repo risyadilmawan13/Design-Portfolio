@@ -93,7 +93,7 @@ export const site = {
       "I design the moments where people make money decisions: picking a loan tenure, accepting a cash loan, managing their team’s insurance.",
       "I work closely with PMs and engineers, and I judge my work by what it moves: revenue, conversion, adoption.",
     ],
-    photo: "", // e.g. "/images/me.jpg"
+    photo: "/images/me.webp", // leave empty ("") to hide
     resume: "", // e.g. "/resume.pdf" — leave empty to hide the button
   },
 
@@ -110,16 +110,17 @@ export const site = {
   },
 
   // ---- Theme --------------------------------------------------
+  // Black Y2K theme. Fonts are bundled with the site (Unbounded for
+  // headings, Inter for text, Space Mono for small labels); to swap a
+  // font, see "Change fonts" in README.md.
   theme: {
-    background: "#ffffff",
-    text: "#000000",
-    muted: "#555555",
-    border: "#000000",
-    accent: "#000000",
-    // Any Google Font name. Change both lines together.
-    font: "Inter",
-    fontUrl:
-      "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=swap",
+    background: "#0a0a0a", // page
+    surface: "#141414", // cards and windows
+    text: "#f2f2f2", // main text
+    muted: "#9a9a9a", // secondary text
+    border: "rgba(255, 255, 255, 0.14)", // thin lines
+    accent: "#d4ff3a", // acid lime: links, outcomes, hover
+    accentText: "#0a0a0a", // text on top of the accent colour
   },
 };
 

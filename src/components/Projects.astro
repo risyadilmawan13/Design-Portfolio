@@ -1,25 +1,35 @@
 ---
 import { site } from "../site.config";
+import Spark from "./Spark.astro";
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const src = (path: string) => (path.startsWith("/") ? base + path : path);
+const fileName = (number: string, title: string) =>
+  `${number}_${title.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}.case`;
 ---
 
 <section id="projects" class="section">
   <div class="container">
+    <p class="label"><Spark /> 01 / Selected work</p>
     <h2 class="section-title">Projects</h2>
     <ul class="grid">
       {site.projects.map((p) => (
         <li>
           <a class="card" href={p.href}>
-            <div class="thumb">
-              {p.image ? (
-                <img src={src(p.image)} alt={`${p.title} — key screens`} loading="lazy" />
-              ) : (
-                <span class="placeholder">{p.number}</span>
-              )}
+            <div class="window">
+              <div class="titlebar" aria-hidden="true">
+                <span class="dots"><i></i><i></i><i></i></span>
+                <span class="file">{fileName(p.number, p.title)}</span>
+              </div>
+              <div class="thumb">
+                {p.image ? (
+                  <img src={src(p.image)} alt={`${p.title}, key screens`} loading="lazy" />
+                ) : (
+                  <span class="placeholder chrome" aria-hidden="true">{p.number}</span>
+                )}
+              </div>
             </div>
-            <p class="meta">{p.number} · {p.company} · {p.year}</p>
-            <h3>{p.title}</h3>
+            <p class="meta">{p.company} · {p.year}</p>
+            <h3><span class="draw">{p.title}</span></h3>
             <p class="summary">{p.summary}</p>
             <p class="outcome">{p.outcome}</p>
           </a>
@@ -35,62 +45,124 @@ const src = (path: string) => (path.startsWith("/") ? base + path : path);
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: clamp(32px, 4vw, 56px) clamp(20px, 3vw, 40px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(48px, 5vw, 72px) clamp(20px, 3vw, 40px);
+  }
+  .grid > li {
+    min-width: 0;
   }
   .card {
     display: block;
     text-decoration: none;
+    transition: transform 0.3s var(--ease);
+  }
+  .card:hover {
+    transform: translateY(-2px);
+  }
+
+  /* Y2K OS-window frame. */
+  .window {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden;
+    margin-bottom: 24px;
+    transition: border-color 0.3s var(--ease), box-shadow 0.3s var(--ease);
+  }
+  .card:hover .window {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), 0 20px 60px -30px rgba(212, 255, 58, 0.35);
+  }
+  .titlebar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 38px;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  }
+  .dots {
+    display: inline-flex;
+    gap: 6px;
+  }
+  .dots i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+  }
+  .card:hover .dots i:first-child {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .file {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .thumb {
     aspect-ratio: 16 / 10;
-    border: 1px solid var(--border);
     overflow: hidden;
-    margin-bottom: 20px;
     display: grid;
     place-items: center;
+    background:
+      radial-gradient(120% 90% at 85% 0%, rgba(190, 225, 255, 0.12), transparent 55%),
+      radial-gradient(90% 80% at 0% 100%, rgba(212, 255, 58, 0.08), transparent 60%),
+      var(--surface);
   }
   .thumb img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: transform 0.4s ease;
+    transition: transform 0.5s var(--ease);
   }
   .card:hover .thumb img {
     transform: scale(1.03);
   }
   .placeholder {
-    font-size: clamp(48px, 6vw, 80px);
-    font-weight: 800;
-    color: var(--muted);
-    opacity: 0.3;
+    font-family: var(--font-display);
+    font-size: clamp(64px, 9vw, 140px);
+    font-weight: 700;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    transition: transform 0.5s var(--ease);
+  }
+  .card:hover .placeholder {
+    transform: scale(1.03);
   }
   .meta {
-    font-size: 14px;
-    letter-spacing: 0.08em;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--muted);
-    margin: 0 0 8px;
+    margin: 0 0 10px;
   }
   h3 {
-    font-size: clamp(24px, 2.4vw, 32px);
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    margin: 0 0 8px;
+    font-family: var(--font-display);
+    font-size: clamp(22px, 2.2vw, 30px);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    margin: 0 0 10px;
   }
-  .card:hover h3 {
-    text-decoration: underline;
-    text-underline-offset: 6px;
+  .card:hover h3 .draw {
+    background-size: 100% 1px;
   }
   .summary {
-    margin: 0 0 12px;
+    margin: 0 0 14px;
     color: var(--muted);
   }
   .outcome {
     margin: 0;
-    font-weight: 700;
+    font-weight: 600;
+    color: var(--accent);
   }
   @media (max-width: 768px) {
-    .grid { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

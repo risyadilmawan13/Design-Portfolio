@@ -1,14 +1,18 @@
 ---
 import { site } from "../site.config";
+import Spark from "./Spark.astro";
 ---
 
 <header class="header">
   <div class="container header-inner">
-    <a class="brand" href={import.meta.env.BASE_URL}>{site.name}</a>
+    <a class="brand" href={import.meta.env.BASE_URL}>
+      <Spark class="brand-spark" />
+      <span>{site.name}</span>
+    </a>
     <nav aria-label="Main">
       <ul>
         {site.nav.map((item) => (
-          <li><a href={item.href}>{item.label}</a></li>
+          <li><a class="draw" href={item.href}>{item.label}</a></li>
         ))}
       </ul>
     </nav>
@@ -19,8 +23,10 @@ import { site } from "../site.config";
   .header {
     position: sticky;
     top: 0;
-    z-index: 10;
-    background: var(--bg);
+    z-index: 20;
+    background: rgba(10, 10, 10, 0.72);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
     border-bottom: 1px solid var(--border);
   }
   .header-inner {
@@ -28,36 +34,59 @@ import { site } from "../site.config";
     align-items: center;
     justify-content: space-between;
     gap: 24px;
-    min-height: 88px;
+    min-height: var(--header-h);
   }
   .brand {
-    font-size: clamp(16px, 1.6vw, 20px);
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    font-size: 16px;
+    font-weight: 500;
     text-decoration: none;
+  }
+  .brand :global(.brand-spark) {
+    width: 16px;
+    height: 16px;
+    color: var(--accent);
+    transition: transform 0.6s var(--ease);
+  }
+  .brand:hover :global(.brand-spark) {
+    transform: rotate(90deg);
   }
   ul {
     display: flex;
-    gap: clamp(16px, 2.8vw, 32px);
+    gap: clamp(20px, 3vw, 40px);
     list-style: none;
     margin: 0;
     padding: 0;
   }
   nav a {
-    font-size: clamp(16px, 1.6vw, 20px);
-    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
   }
-  nav a:hover,
-  .brand:hover {
-    text-decoration: underline;
-    text-underline-offset: 4px;
+  nav a:hover {
+    color: var(--accent);
   }
   @media (max-width: 640px) {
     .header-inner {
       flex-direction: column;
       align-items: flex-start;
       justify-content: center;
-      gap: 8px;
-      padding-top: 16px;
-      padding-bottom: 16px;
+      gap: 0;
+      padding-top: 8px;
+      padding-bottom: 4px;
+    }
+    .brand {
+      font-size: 15px;
+    }
+    ul {
+      gap: 22px;
     }
   }
 </style>

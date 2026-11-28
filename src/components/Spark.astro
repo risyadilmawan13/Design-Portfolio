@@ -1,0 +1,11 @@
+---
+// Four-point Y2K sparkle. Size and colour come from CSS (width/height, color).
+const { class: className = "" } = Astro.props;
+---
+
+<svg class={`spark ${className}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  <path
+    fill="currentColor"
+    d="M12 0C12.6 6.4 15.4 10.4 24 12C15.4 13.6 12.6 17.6 12 24C11.4 17.6 8.6 13.6 0 12C8.6 10.4 11.4 6.4 12 0Z"
+  />
+</svg>

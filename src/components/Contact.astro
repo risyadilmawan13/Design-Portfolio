@@ -1,60 +1,87 @@
 ---
 import { site } from "../site.config";
+import Spark from "./Spark.astro";
 const { contact } = site;
 const year = new Date().getFullYear();
+// Lets a long email break after the "@" on small screens, never mid-word.
+const [emailUser, emailDomain] = contact.email.split("@");
 ---
 
 <section id="contact" class="section contact">
   <div class="container">
+    <p class="label"><Spark /> 03 / Contact</p>
     <h2 class="section-title">{contact.heading}</h2>
     <p class="text">{contact.text}</p>
-    <a class="email" href={`mailto:${contact.email}`}>{contact.email}</a>
+    <a class="email chrome" href={`mailto:${contact.email}`}>{emailUser}@<wbr />{emailDomain}</a>
     <ul class="links">
       {contact.links.map((l) => (
-        <li><a href={l.href} target="_blank" rel="noopener">{l.label}</a></li>
+        <li><a class="button" href={l.href} target="_blank" rel="noopener">{l.label} ↗</a></li>
       ))}
     </ul>
   </div>
 </section>
 
 <footer class="footer">
-  <div class="container">© {year} {site.name}</div>
+  <div class="container footer-inner">
+    <span>© {year} {site.name}</span>
+    <a class="draw" href="#main">Back to top ↑</a>
+  </div>
 </footer>
 
 <style>
-  .contact {
-    border-top: 1px solid var(--border);
-  }
   .text {
-    font-size: clamp(18px, 1.8vw, 24px);
-    max-width: 55ch;
-    margin: 0 0 32px;
+    font-size: clamp(19px, 1.9vw, 26px);
+    color: var(--muted);
+    max-width: 52ch;
+    margin: 0 0 clamp(32px, 4vw, 48px);
   }
+  /* The email, set large: the page's type moment. */
   .email {
     display: inline-block;
-    font-size: clamp(24px, 3.4vw, 44px);
+    font-family: var(--font-display);
+    font-size: clamp(24px, 4.4vw, 64px);
     font-weight: 700;
-    letter-spacing: -0.02em;
-    text-underline-offset: 8px;
-    word-break: break-all;
-    margin-bottom: 32px;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    text-decoration: none;
+    max-width: 100%;
+    margin-bottom: clamp(36px, 4vw, 56px);
+    transition: filter 0.3s var(--ease);
+  }
+  .email:hover {
+    background: var(--accent);
+    -webkit-background-clip: text;
+    background-clip: text;
   }
   .links {
     display: flex;
     flex-wrap: wrap;
-    gap: 24px;
+    gap: 12px;
     list-style: none;
     margin: 0;
     padding: 0;
-    font-size: 18px;
-  }
-  .links a {
-    text-underline-offset: 4px;
   }
   .footer {
     border-top: 1px solid var(--border);
     padding: 24px 0;
-    font-size: 14px;
+    font-family: var(--font-mono);
+    font-size: 13px;
     color: var(--muted);
+  }
+  .footer-inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  @media (max-width: 640px) {
+    .links li { flex: 1 1 100%; }
+    .links .button { width: 100%; justify-content: center; }
   }
 </style>

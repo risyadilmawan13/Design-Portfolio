@@ -27,3 +27,11 @@ npm run dev      # http://localhost:4321
    - Custom domain: `url: "https://yourdomain.com"`, `base: "/"`, and add a `public/CNAME` file containing the domain.
 4. Push. The site goes live in about a minute (see the **Actions** tab).
 # Design-Portfolio
+
+## Change fonts
+
+Fonts are bundled with the site through npm (no Google Fonts request).
+
+1. Install the font: `npm install @fontsource/<font-name>` (find names at fontsource.org).
+2. In `src/layouts/Base.astro`, swap the matching `import "@fontsource/..."` line.
+3. In `src/styles/global.css`, update `--font-display`, `--font-body` or `--font-mono`.
