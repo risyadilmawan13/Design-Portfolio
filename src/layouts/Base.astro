@@ -1,20 +1,17 @@
 ---
 import { site } from "../site.config";
-import "@fontsource/unbounded/500.css";
-import "@fontsource/unbounded/700.css";
-import "@fontsource-variable/inter";
-import "@fontsource/space-mono/400.css";
+import "@fontsource-variable/plus-jakarta-sans";
 import "../styles/global.css";
 
 const { theme } = site;
 const themeVars = `
   --bg: ${theme.background};
-  --surface: ${theme.surface};
   --text: ${theme.text};
   --muted: ${theme.muted};
   --border: ${theme.border};
   --accent: ${theme.accent};
-  --accent-text: ${theme.accentText};
+  --panel: ${theme.panel};
+  --panel-text: ${theme.panelText};
 `;
 ---
 

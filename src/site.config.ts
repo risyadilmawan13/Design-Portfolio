@@ -1,6 +1,6 @@
 // =============================================================
 //  SITE CONFIG — edit this one file to change the whole website.
-//  Text, links, projects, colors and fonts all live here.
+//  Text, links, projects, colors all live here.
 //  After editing: save, commit, push. GitHub deploys it for you.
 // =============================================================
 
@@ -28,62 +28,55 @@ export const site = {
 
   // ---- Hero ---------------------------------------------------
   hero: {
-    greeting: "Hi, I’m Risyad!",
-    role: "a Product Designer based in 🇮🇩",
+    greeting: "Hey, I’m Risyad",
+    // The words inside { } take turns, one at a time.
+    rolePrefix: "I’m a",
+    roles: ["Product Designer", "Dreamer", "Game Designer", "Builder"],
+    roleSuffix: "based in 🇮🇩",
     // Each item is one line.
     intro: [
       "8+ years of shipping fintech and e-commerce products in Indonesia.",
       "Currently working for Indodana, the #1 BNPL & financial service in Indonesia.",
     ],
     cta: { label: "See My Projects", href: "#projects" },
+    object: true, // the rotating wireframe object; false to hide
   },
 
   // ---- Projects -----------------------------------------------
-  // Order here = order on the page. Put images in /public/images/.
-  // Leave "image" empty ("") to show a plain placeholder.
-  // "href" will point to the case study page once we build it.
+  // Each project gets its own full-screen panel, in this order.
+  // images: up to 3 paths in /public/images/ — the first is the big one.
+  //   Leave empty ([]) to show plain tiles until you add screenshots.
+  // href: the "Details" link (the case study page, once we build it).
   projects: [
     {
-      number: "01",
+      year: "2024",
       title: "Convert Tenure",
       company: "Indodana",
-      year: "2024",
-      summary: "Letting PayLater users stretch a bill into smaller installments.",
-      outcome: "~IDR 145M added revenue · ~2% shift to longer tenures",
-      image: "",
+      images: [],
       href: "#",
     },
     {
-      number: "02",
+      year: "2025",
       title: "Pricing & Urgency Experiment",
       company: "Indodana",
-      year: "2025",
-      summary: "How far can e-commerce urgency tactics go in lending?",
-      outcome: "~1% higher disbursement · ~IDR 4.0B more disbursed",
-      image: "",
+      images: [],
       href: "#",
     },
     {
-      number: "03",
+      year: "2023",
       title: "Employee Benefit Portal",
       company: "Cermati",
-      year: "2023",
-      summary: "Letting HR teams manage staff insurance themselves.",
-      outcome: "35% of clients adopted it in 3 months",
-      image: "",
+      images: [],
       href: "#",
     },
     {
-      number: "04",
+      year: "2020",
       title: "Product Card Revamp",
       company: "Dekoruma",
-      year: "2020",
-      summary: "Bringing in-store merchandising online.",
-      outcome: "5% lower bounce · 12% more private-label sales",
-      image: "",
+      images: [],
       href: "#",
     },
-  ],
+  ] as { year: string; title: string; company: string; images: string[]; href: string }[],
 
   // ---- About --------------------------------------------------
   about: {
@@ -110,17 +103,16 @@ export const site = {
   },
 
   // ---- Theme --------------------------------------------------
-  // Black Y2K theme. Fonts are bundled with the site (Unbounded for
-  // headings, Inter for text, Space Mono for small labels); to swap a
-  // font, see "Change fonts" in README.md.
+  // Minimal black with a retro magenta accent. Font: Plus Jakarta Sans
+  // (bundled with the site; see "Change fonts" in README.md).
   theme: {
-    background: "#0a0a0a", // page
-    surface: "#141414", // cards and windows
-    text: "#f2f2f2", // main text
-    muted: "#9a9a9a", // secondary text
-    border: "rgba(255, 255, 255, 0.14)", // thin lines
-    accent: "#d4ff3a", // acid lime: links, outcomes, hover
-    accentText: "#0a0a0a", // text on top of the accent colour
+    background: "#000000", // page
+    text: "#ffffff", // main text
+    muted: "#a3a3a3", // secondary text
+    border: "rgba(255, 255, 255, 0.16)", // thin lines
+    accent: "#ff3df0", // magenta: wireframe object, stars, braces
+    panel: "#000000", // left (text) side of each project panel
+    panelText: "#ffffff", // text on the project panel
   },
 };
 

@@ -1,0 +1,163 @@
+---
+// Abstract wireframe cube: a gridded cube whose faces ripple and warp,
+// spinning on its diagonal (standing on a corner). Drawn in 3D on a
+// <canvas>. No library needed.
+---
+
+<div class="cube" aria-hidden="true">
+  <canvas></canvas>
+</div>
+
+<style>
+  .cube {
+    width: clamp(220px, 26vw, 340px);
+    aspect-ratio: 1;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+</style>
+
+<script>
+  type V = [number, number, number];
+  const wrap = document.querySelector<HTMLDivElement>(".cube");
+  const canvas = wrap?.querySelector("canvas");
+  const ctx = canvas?.getContext("2d");
+
+  if (wrap && canvas && ctx) {
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#ff3df0";
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const GRID = 12; // lines per face edge
+    const STEPS = 36; // points per line
+    let size = 0;
+    let dpr = 1;
+
+    // Shades of the accent: faces turned away are drawn darker.
+    const hex = accent.replace("#", "");
+    const rgb = [0, 2, 4].map((n) => parseInt(hex.length === 3 ? hex[n / 2].repeat(2) : hex.slice(n, n + 2), 16));
+    const shade = (k: number) => `rgb(${rgb.map((c) => Math.round(c * k)).join(",")})`;
+
+    // The six faces: normal, and the two directions across the face.
+    const faces: { n: V; u: V; v: V }[] = [
+      { n: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1] },
+      { n: [-1, 0, 0], u: [0, 1, 0], v: [0, 0, 1] },
+      { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1] },
+      { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },
+      { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
+      { n: [0, 0, -1], u: [1, 0, 0], v: [0, 1, 0] },
+    ];
+
+    // Stand the cube on a corner: turn its diagonal (1,1,1) to point up.
+    const axis: V = [-1 / Math.SQRT2, 0, 1 / Math.SQRT2]; // (1,1,1) x (0,1,0), normalised
+    const ang = Math.acos(1 / Math.sqrt(3));
+    const rodrigues = (p: V, k: V, a: number): V => {
+      const c = Math.cos(a), s = Math.sin(a);
+      const dot = k[0] * p[0] + k[1] * p[1] + k[2] * p[2];
+      const cross: V = [k[1] * p[2] - k[2] * p[1], k[2] * p[0] - k[0] * p[2], k[0] * p[1] - k[1] * p[0]];
+      return [0, 1, 2].map((i) => p[i] * c + cross[i] * s + k[i] * dot * (1 - c)) as V;
+    };
+
+    // Turn a point on the cube into its place on screen at time t.
+    const transform = (p: V, t: number): V => {
+      let q = rodrigues(p, axis, ang);
+      // Spin around the (now vertical) diagonal.
+      const a = t * 0.25, c = Math.cos(a), s = Math.sin(a);
+      q = [q[0] * c - q[2] * s, q[1], q[0] * s + q[2] * c];
+      // Lean it slightly towards the viewer.
+      const tl = 0.32, ct = Math.cos(tl), st = Math.sin(tl);
+      return [q[0], q[1] * ct - q[2] * st, q[1] * st + q[2] * ct];
+    };
+
+    const resize = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      size = wrap.clientWidth;
+      canvas.width = size * dpr;
+      canvas.height = size * dpr;
+    };
+
+    const draw = (time: number) => {
+      const t = time / 1000;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+      ctx.lineJoin = "round";
+      const scale = size * 0.27;
+      const f = 4.2;
+      const toScreen = (q: V) => {
+        const k = f / (f + q[2]);
+        return [size / 2 + q[0] * k * scale, size / 2 - q[1] * k * scale];
+      };
+
+      for (const face of faces) {
+        // Skip faces turned away from the viewer.
+        const n = transform(face.n, t);
+        if (n[2] > 0.02) continue;
+        const facing = Math.min(1, -n[2] * 1.2);
+        ctx.strokeStyle = shade(0.25 + 0.55 * facing);
+        ctx.lineWidth = (0.9 + 0.7 * facing) * (size / 340);
+
+        // A point on this face, warped by slow ripples.
+        const at = (u: number, v: number): V => {
+          const ripple =
+            0.09 * Math.sin(3.1 * u + t * 1.1 + face.n[0] * 2) * Math.cos(2.6 * v - t * 0.8 + face.n[1] * 2) +
+            0.05 * Math.sin(5.3 * (u + v) - t * 1.4 + face.n[2] * 3);
+          const edge = (1 - u * u) * (1 - v * v); // corners and edges stay put
+          const d = ripple * (0.35 + 0.65 * edge);
+          const su = 0.04 * Math.sin(2.2 * v + t * 0.9) * (1 - u * u);
+          const sv = 0.04 * Math.cos(2.4 * u - t * 0.7) * (1 - v * v);
+          const p: V = [0, 1, 2].map(
+            (i) => face.n[i] * (1 + d) + face.u[i] * (u + su) + face.v[i] * (v + sv),
+          ) as V;
+          return transform(p, t);
+        };
+
+        for (let g = 0; g <= GRID; g++) {
+          const fixed = -1 + (2 * g) / GRID;
+          // Lines one way…
+          ctx.beginPath();
+          for (let k = 0; k <= STEPS; k++) {
+            const [x, y] = toScreen(at(fixed, -1 + (2 * k) / STEPS));
+            k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+          }
+          ctx.stroke();
+          // …and the other.
+          ctx.beginPath();
+          for (let k = 0; k <= STEPS; k++) {
+            const [x, y] = toScreen(at(-1 + (2 * k) / STEPS, fixed));
+            k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+          }
+          ctx.stroke();
+        }
+      }
+    };
+
+    let raf = 0;
+    let visible = true;
+    const loop = (time: number) => {
+      draw(time);
+      raf = requestAnimationFrame(loop);
+    };
+    const start = () => {
+      if (!raf && visible && !document.hidden && !reduce) raf = requestAnimationFrame(loop);
+    };
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+
+    resize();
+    draw(1500); // first frame, also the still frame under reduced motion
+    window.addEventListener("resize", () => {
+      resize();
+      draw(performance.now());
+    });
+    // Pause when the hero is off screen or the tab is hidden.
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      visible ? start() : stop();
+    }).observe(wrap);
+    document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
+    start();
+  }
+</script>

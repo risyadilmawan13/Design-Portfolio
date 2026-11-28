@@ -1,92 +1,281 @@
 ---
 import { site } from "../site.config";
-import Spark from "./Spark.astro";
+import Star from "./Star.astro";
+// At the top of the page: a centred nav bar.
+// Once you scroll past the hero: the bar slides away and a round menu
+// button appears (top right; bottom right on phones). It opens a
+// full-screen menu.
 ---
 
 <header class="header">
-  <div class="container header-inner">
-    <a class="brand" href={import.meta.env.BASE_URL}>
-      <Spark class="brand-spark" />
-      <span>{site.name}</span>
-    </a>
-    <nav aria-label="Main">
-      <ul>
-        {site.nav.map((item) => (
-          <li><a class="draw" href={item.href}>{item.label}</a></li>
-        ))}
-      </ul>
-    </nav>
-  </div>
+  <nav aria-label="Main">
+    <ul>
+      {site.nav.map((item) => (
+        <li><a class="draw" href={item.href}>{item.label}</a></li>
+      ))}
+    </ul>
+  </nav>
 </header>
 
+<button class="burger" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Open menu">
+  <span></span><span></span><span></span>
+</button>
+
+<div id="site-menu" class="menu" hidden>
+  <div class="container menu-inner">
+    <nav aria-label="Menu">
+      <ol>
+        {site.nav.map((item, i) => (
+          <li style={`--i:${i}`}>
+            <a href={item.href}><span class="n">{String(i + 1).padStart(2, "0")}</span>{item.label}</a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+    <div class="menu-foot">
+      <a class="draw" href={`mailto:${site.contact.email}`}>{site.contact.email}</a>
+      <ul>
+        {site.contact.links.map((l) => (
+          <li><a class="draw" href={l.href} target="_blank" rel="noopener">{l.label} ↗</a></li>
+        ))}
+      </ul>
+    </div>
+    <Star class="menu-star" />
+  </div>
+</div>
+
 <style>
+  /* ---- Top bar ---- */
   .header {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    background: rgba(10, 10, 10, 0.72);
-    backdrop-filter: blur(14px) saturate(1.4);
-    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 30;
+    height: var(--header-h);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.82);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--border);
+    transition: transform 0.4s var(--ease);
   }
-  .header-inner {
+  :global(html.scrolled) .header {
+    transform: translateY(-101%);
+  }
+  .header ul {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    min-height: var(--header-h);
-  }
-  .brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 44px;
-    font-size: 16px;
-    font-weight: 500;
-    text-decoration: none;
-  }
-  .brand :global(.brand-spark) {
-    width: 16px;
-    height: 16px;
-    color: var(--accent);
-    transition: transform 0.6s var(--ease);
-  }
-  .brand:hover :global(.brand-spark) {
-    transform: rotate(90deg);
-  }
-  ul {
-    display: flex;
-    gap: clamp(20px, 3vw, 40px);
+    gap: clamp(28px, 3.4vw, 48px);
     list-style: none;
     margin: 0;
     padding: 0;
   }
-  nav a {
+  .header a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    font-family: var(--font-mono);
-    font-size: 14px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-size: 16px;
   }
-  nav a:hover {
+  .header a:hover {
     color: var(--accent);
   }
+
+  /* ---- Round menu button ---- */
+  .burger {
+    position: fixed;
+    top: clamp(14px, 2vw, 24px);
+    right: clamp(14px, 2vw, 24px);
+    z-index: 50;
+    width: 52px;
+    height: 52px;
+    display: grid;
+    place-content: center;
+    gap: 5px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 50%;
+    background: #000;
+    color: var(--text);
+    cursor: pointer;
+    opacity: 0;
+    transform: scale(0.6);
+    pointer-events: none;
+    transition: opacity 0.3s var(--ease), transform 0.3s var(--ease), border-color 0.2s var(--ease);
+  }
+  :global(html.scrolled) .burger,
+  :global(html.menu-open) .burger {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  .burger:hover {
+    border-color: var(--accent);
+  }
+  .burger:active {
+    transform: scale(0.94);
+  }
+  .burger span {
+    display: block;
+    width: 20px;
+    height: 1.5px;
+    background: currentColor;
+    transition: transform 0.3s var(--ease), opacity 0.2s var(--ease);
+  }
+  /* Turns into an X while the menu is open. */
+  :global(html.menu-open) .burger span:nth-child(1) { transform: translateY(6.5px) rotate(45deg); }
+  :global(html.menu-open) .burger span:nth-child(2) { opacity: 0; }
+  :global(html.menu-open) .burger span:nth-child(3) { transform: translateY(-6.5px) rotate(-45deg); }
+
+  /* ---- Full-screen menu ---- */
+  .menu {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: var(--bg);
+    overflow-y: auto;
+    animation: menu-in 0.35s var(--ease);
+  }
+  .menu[hidden] {
+    display: none;
+  }
+  @keyframes menu-in {
+    from { opacity: 0; }
+  }
+  .menu-inner {
+    position: relative;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 48px;
+    padding-top: clamp(96px, 16vh, 160px);
+    padding-bottom: clamp(32px, 6vh, 56px);
+  }
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  ol li {
+    animation: enter 0.5s var(--ease) both;
+    animation-delay: calc(0.06s * var(--i) + 0.05s);
+  }
+  ol a {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 18px;
+    font-size: clamp(44px, 7vw, 96px);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+    text-decoration: none;
+    transition: color 0.2s var(--ease), transform 0.3s var(--ease);
+  }
+  ol a:hover {
+    color: var(--accent);
+    transform: translateX(8px);
+  }
+  .n {
+    min-width: 2.4ch;
+    font-variant-numeric: tabular-nums;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--accent);
+  }
+  .menu-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 16px 32px;
+    color: var(--muted);
+    font-size: 16px;
+  }
+  .menu-foot ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .menu-foot a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .menu-foot a:hover {
+    color: var(--text);
+  }
+  .menu :global(.menu-star) {
+    position: absolute;
+    right: clamp(20px, 6vw, 96px);
+    top: 42%;
+    width: clamp(60px, 9vw, 120px);
+    color: var(--accent);
+    animation: spin 24s linear infinite;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
   @media (max-width: 640px) {
-    .header-inner {
-      flex-direction: column;
-      align-items: flex-start;
-      justify-content: center;
-      gap: 0;
-      padding-top: 8px;
-      padding-bottom: 4px;
-    }
-    .brand {
-      font-size: 15px;
-    }
-    ul {
-      gap: 22px;
+    .menu :global(.menu-star) { top: 18%; width: 48px; }
+    /* On phones the button sits bottom right, in easy reach of a thumb
+       and clear of the text at the top of each panel. */
+    .burger {
+      top: auto;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      right: 16px;
+      width: 56px;
+      height: 56px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
     }
   }
 </style>
+
+<script>
+  const root = document.documentElement;
+  const burger = document.querySelector<HTMLButtonElement>(".burger");
+  const menu = document.getElementById("site-menu");
+
+  // Show the menu button once the hero is mostly scrolled past.
+  const onScroll = () => root.classList.toggle("scrolled", window.scrollY > window.innerHeight * 0.5);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  if (burger && menu) {
+    const setOpen = (open: boolean) => {
+      menu.hidden = !open;
+      root.classList.toggle("menu-open", open);
+      document.body.style.overflow = open ? "hidden" : "";
+      burger.setAttribute("aria-expanded", String(open));
+      burger.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+      if (open) menu.querySelector<HTMLAnchorElement>("ol a")?.focus();
+    };
+    burger.addEventListener("click", () => setOpen(menu.hidden));
+    // A link closes the menu, then the page scrolls to its section.
+    menu.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) =>
+      a.addEventListener("click", () => setOpen(false)),
+    );
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !menu.hidden) {
+        setOpen(false);
+        burger.focus();
+      }
+      // Keep Tab inside the menu while it is open.
+      if (e.key === "Tab" && !menu.hidden) {
+        const items = [burger, ...menu.querySelectorAll<HTMLElement>("a")];
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    });
+  }
+</script>

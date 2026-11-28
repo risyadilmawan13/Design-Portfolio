@@ -1,26 +1,34 @@
 ---
 import { site } from "../site.config";
-import Spark from "./Spark.astro";
+import WireObject from "./WireObject.astro";
+import Star from "./Star.astro";
 const { hero } = site;
 ---
 
-<section class="hero">
-  <div class="grid-floor" aria-hidden="true"></div>
-  <div class="glow" aria-hidden="true"></div>
-  <Spark class="deco deco-1" />
-  <Spark class="deco deco-2" />
-  <Spark class="deco deco-3" />
+<section id="top" class="hero screen">
+  <Star class="s1" />
+  <Star class="s2" />
+  <Star class="s3" />
+  <Star class="s4" />
 
   <div class="container hero-inner">
-    <h1 class="chrome">{hero.greeting}</h1>
-    <p class="role">{hero.role}</p>
-    <p class="intro">
-      {hero.intro.map((line) => <span>{line}</span>)}
-    </p>
-    <a class="button cta" href={hero.cta.href}>
-      <span>{hero.cta.label}</span>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M12 4v15m0 0-6-6m6 6 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+    <div class="center">
+      {hero.object && <WireObject />}
+      <h1>{hero.greeting}</h1>
+      <p class="role">
+        {hero.rolePrefix}{" "}
+        <span class="brace"></span><span class="type" data-roles={JSON.stringify(hero.roles)}><span class="sr-only">{hero.roles.join(", ")}</span><span class="typed" aria-hidden="true">{hero.roles[0]}</span><span class="caret" aria-hidden="true"></span></span><span class="brace"></span>{" "}
+        {hero.roleSuffix}
+      </p>
+      <p class="intro">
+        {hero.intro.map((line) => <span>{line}</span>)}
+      </p>
+    </div>
+
+    <a class="cta" href={hero.cta.href}>
+      <span class="draw">{hero.cta.label}</span>
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 4v15m0 0-6-6m6 6 6-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
     </a>
   </div>
@@ -30,125 +38,166 @@ const { hero } = site;
   .hero {
     position: relative;
     overflow: hidden;
-    min-height: calc(100svh - var(--header-h) - 1px);
     display: flex;
-    align-items: flex-end;
-    isolation: isolate;
   }
-
-  /* Y2K perspective grid fading into the black. */
-  .grid-floor {
-    position: absolute;
-    inset: auto -20% -10% -20%;
-    height: 70%;
-    z-index: -2;
-    background-image:
-      linear-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.09) 1px, transparent 1px);
-    background-size: 64px 64px;
-    transform: perspective(600px) rotateX(62deg);
-    transform-origin: 50% 100%;
-    mask-image: linear-gradient(to top, #000 10%, transparent 85%);
-    -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 85%);
-  }
-
-  /* Cool chrome glow, top right. */
-  .glow {
-    position: absolute;
-    top: -20%;
-    right: -10%;
-    width: min(70vw, 900px);
-    aspect-ratio: 1;
-    z-index: -1;
-    background: radial-gradient(
-      circle,
-      rgba(190, 225, 255, 0.16) 0%,
-      rgba(212, 255, 58, 0.06) 35%,
-      transparent 65%
-    );
-    filter: blur(10px);
-  }
-
-  .hero :global(.deco) {
-    position: absolute;
-    z-index: -1;
-    color: var(--text);
-  }
-  .hero :global(.deco-1) {
-    width: 44px;
-    height: 44px;
-    top: 18%;
-    right: 14%;
-    color: var(--accent);
-    animation: spin 14s linear infinite;
-  }
-  .hero :global(.deco-2) {
-    width: 18px;
-    height: 18px;
-    top: 34%;
-    right: 26%;
-    opacity: 0.7;
-  }
-  .hero :global(.deco-3) {
-    width: 26px;
-    height: 26px;
-    top: 12%;
-    right: 34%;
-    opacity: 0.35;
-  }
-  @keyframes spin {
-    to { transform: rotate(360deg); }
-  }
-
   .hero-inner {
+    position: relative;
     display: flex;
     flex-direction: column;
-    padding-bottom: clamp(36px, 5vw, 56px);
+    align-items: center;
+    justify-content: space-between;
+    padding-top: clamp(32px, 6vh, 72px);
+    padding-bottom: clamp(32px, 6vh, 64px);
   }
-  .hero-inner > * {
+  .center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .center > * {
     animation: enter 0.9s var(--ease) both;
   }
-  .hero-inner > :nth-child(2) { animation-delay: 0.08s; }
-  .hero-inner > :nth-child(3) { animation-delay: 0.16s; }
-  .hero-inner > :nth-child(4) { animation-delay: 0.26s; }
+  .center > :nth-child(2) { animation-delay: 0.1s; }
+  .center > :nth-child(3) { animation-delay: 0.18s; }
+  .center > :nth-child(4) { animation-delay: 0.26s; }
 
   h1 {
-    font-family: var(--font-display);
-    font-size: clamp(46px, 8vw, 116px);
+    font-size: clamp(32px, 3.4vw, 48px);
     font-weight: 700;
-    letter-spacing: -0.045em;
-    line-height: 1;
-    margin: 0 0 clamp(20px, 2.4vw, 32px);
-    padding-bottom: 0.08em;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+    margin: clamp(12px, 2vh, 24px) 0 clamp(14px, 2vh, 20px);
   }
   .role {
-    font-size: clamp(22px, 2.4vw, 32px);
-    margin: 0 0 clamp(20px, 2.5vw, 32px);
+    font-size: clamp(17px, 1.4vw, 20px);
+    margin: 0 0 clamp(16px, 2.4vh, 24px);
+    white-space: nowrap;
+  }
+  .brace {
+    color: var(--accent);
+    font-weight: 300;
+  }
+  .type {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  /* Blinking text cursor. */
+  .caret {
+    display: inline-block;
+    width: 2px;
+    height: 1.05em;
+    margin-left: 2px;
+    vertical-align: -0.15em;
+    background: var(--accent);
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink {
+    50% { opacity: 0; }
   }
   .intro {
-    font-size: clamp(18px, 1.9vw, 26px);
-    line-height: 1.4;
+    font-size: clamp(16px, 1.3vw, 19px);
+    line-height: 1.5;
     color: var(--muted);
-    max-width: 66ch;
-    margin: 0 0 clamp(44px, 6vw, 72px);
+    margin: 0;
   }
   .intro span {
     display: block;
   }
+
   .cta {
-    align-self: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    min-height: 44px;
+    font-size: 17px;
+    font-weight: 700;
+    text-decoration: none;
+    animation: enter 0.9s var(--ease) both 0.34s;
+  }
+  .cta:hover .draw {
+    background-size: 100% 1.5px;
   }
   .cta svg {
     animation: nudge 1.8s ease-in-out infinite;
   }
+  .cta:hover svg {
+    color: var(--accent);
+  }
   @keyframes nudge {
     0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(3px); }
+    50% { transform: translateY(5px); }
+  }
+
+  /* Retro stars around the hero. */
+  .hero :global(.star) {
+    position: absolute;
+    color: var(--accent);
+    opacity: 0.75;
+    animation: spin 18s linear infinite;
+  }
+  .hero :global(.s1) { width: 34px; top: 22%; left: 16%; }
+  .hero :global(.s2) { width: 22px; top: 62%; left: 24%; animation-duration: 24s; animation-direction: reverse; }
+  .hero :global(.s3) { width: 40px; top: 28%; right: 15%; animation-duration: 22s; }
+  .hero :global(.s4) { width: 20px; top: 70%; right: 22%; animation-direction: reverse; }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 
   @media (max-width: 640px) {
-    .hero :global(.deco-1) { top: 10%; right: 8%; width: 32px; height: 32px; }
-    .hero :global(.deco-3) { display: none; }
-    .cta { align-self: stretch; justify-content: center; }
+    .role { white-space: normal; }
+    .hero :global(.s2), .hero :global(.s4) { display: none; }
+    .hero :global(.s1) { top: 14%; left: 8%; }
+    .hero :global(.s3) { top: 16%; right: 8%; }
   }
 </style>
+
+<script>
+  // Typewriter: type a word, pause, delete it, type the next one.
+  const box = document.querySelector<HTMLElement>(".type");
+  const typed = box?.querySelector<HTMLElement>(".typed");
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (box && typed && !reduce) {
+    const roles: string[] = JSON.parse(box.dataset.roles || "[]");
+    const TYPE = 75; // ms per letter typed
+    const DELETE = 40; // ms per letter deleted
+    const HOLD = 1600; // ms a full word stays
+    let i = 0;
+    let chars = roles[0]?.length ?? 0;
+    let deleting = true;
+    const tick = () => {
+      if (document.hidden) return setTimeout(tick, 500);
+      const word = roles[i];
+      if (deleting) {
+        chars--;
+        typed.textContent = word.slice(0, chars);
+        if (chars === 0) {
+          deleting = false;
+          i = (i + 1) % roles.length;
+          return setTimeout(tick, 300);
+        }
+        return setTimeout(tick, DELETE);
+      }
+      chars++;
+      typed.textContent = roles[i].slice(0, chars);
+      if (chars === roles[i].length) {
+        deleting = true;
+        return setTimeout(tick, HOLD);
+      }
+      return setTimeout(tick, TYPE);
+    };
+    if (roles.length > 1) setTimeout(tick, HOLD + 800);
+  }
+</script>
