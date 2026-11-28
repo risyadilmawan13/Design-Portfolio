@@ -1,0 +1,60 @@
+---
+import { site } from "../site.config";
+const { contact } = site;
+const year = new Date().getFullYear();
+---
+
+<section id="contact" class="section contact">
+  <div class="container">
+    <h2 class="section-title">{contact.heading}</h2>
+    <p class="text">{contact.text}</p>
+    <a class="email" href={`mailto:${contact.email}`}>{contact.email}</a>
+    <ul class="links">
+      {contact.links.map((l) => (
+        <li><a href={l.href} target="_blank" rel="noopener">{l.label}</a></li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">© {year} {site.name}</div>
+</footer>
+
+<style>
+  .contact {
+    border-top: 1px solid var(--border);
+  }
+  .text {
+    font-size: clamp(18px, 1.8vw, 24px);
+    max-width: 55ch;
+    margin: 0 0 32px;
+  }
+  .email {
+    display: inline-block;
+    font-size: clamp(24px, 3.4vw, 44px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-underline-offset: 8px;
+    word-break: break-all;
+    margin-bottom: 32px;
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 18px;
+  }
+  .links a {
+    text-underline-offset: 4px;
+  }
+  .footer {
+    border-top: 1px solid var(--border);
+    padding: 24px 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+</style>

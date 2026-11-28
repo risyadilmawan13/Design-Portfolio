@@ -1,0 +1,96 @@
+---
+import { site } from "../site.config";
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const src = (path: string) => (path.startsWith("/") ? base + path : path);
+---
+
+<section id="projects" class="section">
+  <div class="container">
+    <h2 class="section-title">Projects</h2>
+    <ul class="grid">
+      {site.projects.map((p) => (
+        <li>
+          <a class="card" href={p.href}>
+            <div class="thumb">
+              {p.image ? (
+                <img src={src(p.image)} alt={`${p.title} — key screens`} loading="lazy" />
+              ) : (
+                <span class="placeholder">{p.number}</span>
+              )}
+            </div>
+            <p class="meta">{p.number} · {p.company} · {p.year}</p>
+            <h3>{p.title}</h3>
+            <p class="summary">{p.summary}</p>
+            <p class="outcome">{p.outcome}</p>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: clamp(32px, 4vw, 56px) clamp(20px, 3vw, 40px);
+  }
+  .card {
+    display: block;
+    text-decoration: none;
+  }
+  .thumb {
+    aspect-ratio: 16 / 10;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    margin-bottom: 20px;
+    display: grid;
+    place-items: center;
+  }
+  .thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.4s ease;
+  }
+  .card:hover .thumb img {
+    transform: scale(1.03);
+  }
+  .placeholder {
+    font-size: clamp(48px, 6vw, 80px);
+    font-weight: 800;
+    color: var(--muted);
+    opacity: 0.3;
+  }
+  .meta {
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 8px;
+  }
+  h3 {
+    font-size: clamp(24px, 2.4vw, 32px);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin: 0 0 8px;
+  }
+  .card:hover h3 {
+    text-decoration: underline;
+    text-underline-offset: 6px;
+  }
+  .summary {
+    margin: 0 0 12px;
+    color: var(--muted);
+  }
+  .outcome {
+    margin: 0;
+    font-weight: 700;
+  }
+  @media (max-width: 768px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>

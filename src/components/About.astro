@@ -1,0 +1,57 @@
+---
+import { site } from "../site.config";
+const { about } = site;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const src = (path: string) => (path.startsWith("/") ? base + path : path);
+---
+
+<section id="about" class="section about">
+  <div class="container about-inner">
+    <div>
+      <h2 class="section-title">{about.heading}</h2>
+      {about.paragraphs.map((p) => <p class="para">{p}</p>)}
+      {about.resume && (
+        <a class="button" href={src(about.resume)} target="_blank" rel="noopener">Download resume</a>
+      )}
+    </div>
+    {about.photo && <img class="photo" src={src(about.photo)} alt={`Photo of ${site.name}`} />}
+  </div>
+</section>
+
+<style>
+  .about {
+    border-top: 1px solid var(--border);
+  }
+  .about-inner {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 48px;
+    align-items: start;
+  }
+  .para {
+    font-size: clamp(18px, 1.8vw, 24px);
+    line-height: 1.45;
+    max-width: 60ch;
+    margin: 0 0 20px;
+  }
+  .photo {
+    width: clamp(160px, 20vw, 280px);
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+  .button {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 14px 24px;
+    border: 1px solid var(--border);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .button:hover {
+    background: var(--text);
+    color: var(--bg);
+  }
+  @media (max-width: 768px) {
+    .about-inner { grid-template-columns: 1fr; }
+  }
+</style>
