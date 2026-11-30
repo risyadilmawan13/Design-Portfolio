@@ -31,12 +31,12 @@ export const site = {
     greeting: "Hi, I’m Risyad",
     // The words inside { } take turns, one at a time.
     rolePrefix: "I’m a",
-    roles: ["Product Designer", "Dreamer", "Game Designer", "Product Builder"],
-    roleSuffix: "based in 🇮🇩",
+    roles: ["Product Designer", "Storyteller", "Product Builder", "Pattern-Seeker", "Holistic Thinker"],
+    roleSuffix: "from 🇮🇩",
     // Each item is one line.
     intro: [
       "8+ years of shipping fintech and e-commerce products in Indonesia.",
-      "Currently working for Indodana, the #1 BNPL & financial service in Indonesia.",
+      "Currently working for Indodana, the #1 financial service & BNPL app in Indonesia.",
     ],
     cta: { label: "See My Projects", href: "#projects" },
     object: true, // the rotating wireframe object; false to hide
@@ -52,7 +52,11 @@ export const site = {
       year: "2024",
       title: "Convert Tenure",
       company: "Indodana",
-      images: [],
+      images: [
+        "/images/convert-tenure/hero.png",
+        "/images/convert-tenure/hero.png",
+        "/images/convert-tenure/hero.png"
+      ],
       href: "#",
     },
     {
@@ -110,7 +114,7 @@ export const site = {
     text: "#ffffff", // main text
     muted: "#a3a3a3", // secondary text
     border: "rgba(255, 255, 255, 0.16)", // thin lines
-    accent: "#00ff4c", // magenta: wireframe object, stars, braces
+    accent: "#00ff99", // magenta: wireframe object, stars, braces
     panel: "#000000", // left (text) side of each project panel
     panelText: "#ffffff", // text on the project panel
   },
