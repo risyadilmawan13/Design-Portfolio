@@ -28,10 +28,10 @@ export const site = {
 
   // ---- Hero ---------------------------------------------------
   hero: {
-    greeting: "Hey, I’m Risyad",
+    greeting: "Hi, I’m Risyad",
     // The words inside { } take turns, one at a time.
     rolePrefix: "I’m a",
-    roles: ["Product Designer", "Dreamer", "Game Designer", "Builder"],
+    roles: ["Product Designer", "Dreamer", "Game Designer", "Product Builder"],
     roleSuffix: "based in 🇮🇩",
     // Each item is one line.
     intro: [
@@ -110,7 +110,7 @@ export const site = {
     text: "#ffffff", // main text
     muted: "#a3a3a3", // secondary text
     border: "rgba(255, 255, 255, 0.16)", // thin lines
-    accent: "#ff3df0", // magenta: wireframe object, stars, braces
+    accent: "#00ff4c", // magenta: wireframe object, stars, braces
     panel: "#000000", // left (text) side of each project panel
     panelText: "#ffffff", // text on the project panel
   },
