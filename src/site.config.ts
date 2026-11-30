@@ -96,8 +96,8 @@ export const site = {
     text: "Open to Product Designer roles. If your team designs for money decisions, I’d love to hear about it.",
     email: "risyadilmawan13@gmail.com",
     links: [
-      { label: "LinkedIn", href: "https://www.linkedin.com/in/" }, // TODO: your profile URL
-      { label: "Dribbble", href: "https://dribbble.com/" }, // TODO: your profile URL
+      { label: "LinkedIn", href: "https://www.linkedin.com/in/risyadilmawan/" },
+      { label: "Dribbble", href: "https://dribbble.com/risyadilmawan" }, 
       { label: "Behance", href: "https://be.net/miwon" },
     ],
   },
