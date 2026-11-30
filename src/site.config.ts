@@ -16,7 +16,7 @@ export const site = {
   // ---- SEO / browser tab -------------------------------------
   title: "Muhamad Risyad Ilmawan — Product Designer",
   description:
-    "Product designer with 8+ years shipping fintech and e-commerce products in Indonesia.",
+    "Product designer with 8+ years shipping fintech and e-commerce products.",
 
   // ---- Header -------------------------------------------------
   name: "Muhamad Risyad Ilmawan",
@@ -35,8 +35,8 @@ export const site = {
     roleSuffix: "from 🇮🇩",
     // Each item is one line.
     intro: [
-      "8+ years of shipping fintech and e-commerce products in Indonesia.",
-      "Currently working for Indodana, the #1 financial service & BNPL app in Indonesia.",
+      "8+ years of shipping fintech and e-commerce products.",
+      "Currently working for Indodana, #1 financial service & BNPL app in Indonesia.",
     ],
     cta: { label: "See My Projects", href: "#projects" },
     object: true, // the rotating wireframe object; false to hide
@@ -64,7 +64,7 @@ export const site = {
       year: "2025",
       title: "Pricing & Urgency Experiment",
       company: "Indodana",
-      thumbnail: "",
+      thumbnail: "/images/proj-2/hero-loop.mp4",
       summary: "How far can e-commerce urgency tactics go in lending?",
       result: "~1% higher disbursement · ~IDR 4.0B more disbursed",
       href: "#",
@@ -73,7 +73,7 @@ export const site = {
       year: "2023",
       title: "Employee Benefit Portal",
       company: "Cermati",
-      thumbnail: "",
+      thumbnail: "/images/convert-tenure/indodana_tilt_loop.mp4",
       summary: "Letting HR teams manage staff insurance themselves.",
       result: "35% of clients adopted it in 3 months",
       href: "#",
@@ -82,7 +82,7 @@ export const site = {
       year: "2020",
       title: "Product Card Revamp",
       company: "Dekoruma",
-      thumbnail: "",
+      thumbnail: "/images/convert-tenure/indodana_tilt_loop.mp4",
       summary: "Bringing in-store merchandising online.",
       result: "5% lower bounce · 12% more private-label sales",
       href: "#",
