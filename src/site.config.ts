@@ -31,7 +31,7 @@ export const site = {
     greeting: "Hi, I’m Risyad",
     // The words inside { } take turns, one at a time.
     rolePrefix: "I’m a",
-    roles: ["Product Designer", "Storyteller", "Product Builder", "Pattern-Seeker", "Holistic Thinker"],
+    roles: ["Product Designer", "Storyteller", "Product Builder", "Game-Enjoyer", "Holistic Thinker"],
     roleSuffix: "from 🇮🇩",
     // Each item is one line.
     intro: [
@@ -43,44 +43,59 @@ export const site = {
   },
 
   // ---- Projects -----------------------------------------------
-  // Each project gets its own full-screen panel, in this order.
-  // images: up to 3 paths in /public/images/ — the first is the big one.
-  //   Leave empty ([]) to show plain tiles until you add screenshots.
-  // href: the "Details" link (the case study page, once we build it).
+  // Shown as a grid of tall cards, two per row, in this order.
+  // thumbnail: one image in /public/images/, portrait 4:5 (1600 x 2000 px).
+  //   Keep the bottom third calm: the title sits on top of it.
+  //   Leave empty ("") to show a plain card until you add one.
+  // summary + result: revealed when someone hovers the card
+  //   (always shown on phones). Leave either empty ("") to hide it.
+  // href: where the card links (the case study page, once we build it).
   projects: [
     {
       year: "2024",
       title: "Convert Tenure",
       company: "Indodana",
-      images: [
-        "/images/convert-tenure/hero.png",
-        "/images/convert-tenure/hero.png",
-        "/images/convert-tenure/hero.png"
-      ],
+      thumbnail: "/images/convert-tenure/hero.png",
+      summary: "Letting PayLater users stretch a bill into smaller installments.",
+      result: "~IDR 145M added revenue · ~2% shift to longer tenures",
       href: "#",
     },
     {
       year: "2025",
       title: "Pricing & Urgency Experiment",
       company: "Indodana",
-      images: [],
+      thumbnail: "",
+      summary: "How far can e-commerce urgency tactics go in lending?",
+      result: "~1% higher disbursement · ~IDR 4.0B more disbursed",
       href: "#",
     },
     {
       year: "2023",
       title: "Employee Benefit Portal",
       company: "Cermati",
-      images: [],
+      thumbnail: "",
+      summary: "Letting HR teams manage staff insurance themselves.",
+      result: "35% of clients adopted it in 3 months",
       href: "#",
     },
     {
       year: "2020",
       title: "Product Card Revamp",
       company: "Dekoruma",
-      images: [],
+      thumbnail: "",
+      summary: "Bringing in-store merchandising online.",
+      result: "5% lower bounce · 12% more private-label sales",
       href: "#",
     },
-  ] as { year: string; title: string; company: string; images: string[]; href: string }[],
+  ] as {
+    year: string;
+    title: string;
+    company: string;
+    thumbnail: string;
+    summary: string;
+    result: string;
+    href: string;
+  }[],
 
   // ---- About --------------------------------------------------
   about: {
@@ -114,9 +129,7 @@ export const site = {
     text: "#ffffff", // main text
     muted: "#a3a3a3", // secondary text
     border: "rgba(255, 255, 255, 0.16)", // thin lines
-    accent: "#00ff99", // magenta: wireframe object, stars, braces
-    panel: "#000000", // left (text) side of each project panel
-    panelText: "#ffffff", // text on the project panel
+    accent: "#00ff99", // green: wireframe cube, stars, braces, results
   },
 };
 

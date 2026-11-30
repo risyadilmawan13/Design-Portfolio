@@ -3,278 +3,235 @@ import { site } from "../site.config";
 import Star from "./Star.astro";
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const src = (path: string) => (path.startsWith("/") ? base + path : path);
-const total = site.projects.length;
-const idOf = (i: number) => `project-${i + 1}`;
 ---
 
-<div id="projects" class="stack">
-  {/* Snap points: sticky panels can't be snap targets (they all sit at the
-      top), so invisible markers mark where each panel starts. */}
-  {site.projects.map((_, i) => (
-    <span class="snap" style={`top:calc(${i} * 100svh)`} aria-hidden="true"></span>
-  ))}
-  {site.projects.map((p, i) => {
-    const prev = i === 0 ? "#top" : `#${idOf(i - 1)}`;
-    const next = i === total - 1 ? "#about" : `#${idOf(i + 1)}`;
-    return (
-      <section id={idOf(i)} class="panel screen" style={`z-index:${i + 1}`} aria-label={p.title}>
-        <div class="text">
-          <div class="head">
-            <div class="meta">
-              <p class="year"><Star class="mini" />{p.year}</p>
-              <p class="company">{p.company}</p>
-            </div>
-            <h2>{p.title}</h2>
-            <a class="details" href={p.href}>
-              <span class="draw">Details</span>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M4 12h15m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </a>
+<section id="projects" class="projects" aria-label="Projects">
+  <ul class="grid">
+    {site.projects.map((p, i) => (
+      <li class="cell">
+        <a class={`card ${i % 4 === 1 || i % 4 === 2 ? "tone-b" : "tone-a"}`} href={p.href}>
+          <div class="thumb" aria-hidden="true">
+            {p.thumbnail ? (
+              <img src={src(p.thumbnail)} alt="" loading={i < 2 ? "eager" : "lazy"} />
+            ) : (
+              <span class="num">{String(i + 1).padStart(2, "0")}</span>
+            )}
           </div>
-          <div class="foot">
-            <nav class="arrows" aria-label="Project navigation">
-              <a href={prev} data-go="prev" data-index={i} aria-label={i === 0 ? "Back to top" : "Previous project"}>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 20V5m0 0-6 6m6-6 6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              </a>
-              <a href={next} data-go="next" data-index={i} aria-label={i === total - 1 ? "Go to About" : "Next project"}>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v15m0 0-6-6m6 6 6-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              </a>
-            </nav>
-            <span class="count">{i + 1}/{total}</span>
-          </div>
-        </div>
+          <div class="scrim" aria-hidden="true"></div>
 
-        <a class="media" href={p.href} tabindex="-1" aria-hidden="true">
-          {[0, 1, 2].map((k) => (
-            <div class={`tile t${k + 1}`}>
-              {p.images[k] ? (
-                <img src={src(p.images[k])} alt="" loading="lazy" />
-              ) : (
-                k === 0 && <span class="num">{String(i + 1).padStart(2, "0")}</span>
-              )}
+          <span class="year">{p.year}</span>
+
+          <div class="info">
+            <p class="company"><Star class="mark" />{p.company}</p>
+            <div class="title-row">
+              <h2>{p.title}</h2>
+              <svg class="arrow" width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 12h15m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
             </div>
-          ))}
+            {(p.summary || p.result) && (
+              <div class="reveal">
+                <div class="reveal-inner">
+                  {p.summary && <p class="summary">{p.summary}</p>}
+                  {p.result && <p class="result">{p.result}</p>}
+                </div>
+              </div>
+            )}
+          </div>
         </a>
-      </section>
-    );
-  })}
-</div>
+      </li>
+    ))}
+  </ul>
+</section>
 
 <style>
-  .stack {
-    position: relative;
+  .grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .snap {
-    position: absolute;
-    left: 0;
-    width: 1px;
+  /* Each row of two cards fills the screen and snaps into place. */
+  .cell {
     height: 100svh;
     scroll-snap-align: start;
-    scroll-snap-stop: always;
-    pointer-events: none;
-  }
-  /* Each panel sticks to the top, so the next one slides over it. */
-  .panel {
-    scroll-snap-align: none;
-    padding-top: 0; /* the header is hidden once you scroll past the hero */
-    position: sticky;
-    top: 0;
-    height: 100svh;
-    display: grid;
-    grid-template-columns: minmax(0, 0.65fr) minmax(0, 1fr);
-    background: var(--panel);
-    color: var(--panel-text);
-    border-top: 1px solid var(--border);
   }
 
-  .text {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: clamp(32px, 5vh, 64px) clamp(20px, 4vw, 64px);
-  }
-  .meta {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 12px;
-  }
-  .year,
-  .company {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 0;
-    font-size: clamp(17px, 1.4vw, 20px);
-    font-weight: 600;
-  }
-  .company {
-    text-align: right;
-    font-weight: 200;
-  }
-  .year :global(.mini) {
-    width: 18px;
-    color: var(--accent);
-  }
-  h2 {
-    font-size: clamp(40px, 3.6vw, 52px);
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    line-height: 1.08;
-    margin: 0 0 24px;
-  }
-  .details {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 44px;
-    font-size: 20px;
-    font-weight: 200;
-    text-decoration: none;
-  }
-  .details svg {
-    transition: transform 0.25s var(--ease);
-  }
-  .details:hover svg {
-    transform: translateX(5px);
-  }
-  .details:hover .draw {
-    background-size: 100% 1.5px;
-  }
-
-  .foot {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-  }
-  .count {
-    font-size: clamp(17px, 1.4vw, 20px);
-    font-weight: 600;
-    line-height: 44px;
-    font-variant-numeric: tabular-nums;
-  }
-  .arrows {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    align-items: flex-start;
-  }
-  .arrows a {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    margin-left: -10px;
-    border-radius: 50%;
-    transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
-  }
-  .arrows a:hover {
-    background: var(--panel-text);
-    color: var(--panel);
-  }
-  .arrows a:active {
-    transform: scale(0.94);
-  }
-
-  /* Images: one big on top, two below. */
-  .media {
-    text-decoration: none;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1.65fr 1fr;
-    overflow: hidden;
-  }
-  .tile {
+  .card {
     position: relative;
+    display: block;
+    height: 100%;
     overflow: hidden;
-    display: grid;
-    place-items: center;
+    color: #fff;
+    text-decoration: none;
+    isolation: isolate;
   }
-  .t1 {
-    grid-column: 1 / -1;
-    background: linear-gradient(160deg, #a8a8a8, #8f8f8f);
-  }
-  .t2 { background: #2d2d2d; }
-  .t3 { background: #6d6d6d; }
-  .tile img {
+  .tone-a { background: #3c3c3c; }
+  .tone-b { background: #262626; }
+
+  /* Thumbnail fills the card. */
+  .thumb {
     position: absolute;
     inset: 0;
+    z-index: -2;
+    display: grid;
+    place-items: center;
+  }
+  .thumb img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: transform 0.6s var(--ease);
-  }
-  .media:hover img {
-    transform: scale(1.03);
+    transition: transform 0.8s var(--ease);
   }
   .num {
-    font-size: clamp(120px, 14vw, 220px);
+    font-size: clamp(140px, 16vw, 260px);
     font-weight: 800;
     letter-spacing: -0.06em;
     line-height: 1;
     color: transparent;
-    -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.7);
-    transition: transform 0.6s var(--ease);
+    -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.22);
+    transition: transform 0.8s var(--ease);
   }
-  .media:hover .num {
+  .card:hover .thumb img,
+  .card:hover .num,
+  .card:focus-visible .thumb img,
+  .card:focus-visible .num {
     transform: scale(1.03);
   }
 
-  /* Phones and short screens: no sticking, text first, images below. */
+  /* Dark fade behind the text; deepens on hover so the reveal reads. */
+  .scrim {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.45) 0%, transparent 18%),
+      linear-gradient(to top, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.25) 38%, transparent 60%);
+    transition: opacity 0.5s var(--ease), background-color 0.5s var(--ease);
+  }
+  .card:hover .scrim,
+  .card:focus-visible .scrim {
+    background-color: rgba(0, 0, 0, 0.35);
+  }
+
+  .year {
+    position: absolute;
+    top: clamp(24px, 3.5vw, 48px);
+    left: clamp(20px, 3.2vw, 44px);
+    font-size: clamp(17px, 1.4vw, 20px);
+    font-weight: 600;
+  }
+
+  .info {
+    position: absolute;
+    left: clamp(20px, 4.4vw, 64px);
+    right: clamp(20px, 4.4vw, 64px);
+    bottom: clamp(32px, 6vh, 64px);
+  }
+  .company {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 6px;
+    font-size: clamp(17px, 1.4vw, 20px);
+    font-weight: 600;
+  }
+  .company :global(.mark) {
+    width: 18px;
+    color: var(--accent);
+    transition: transform 0.6s var(--ease);
+  }
+  .card:hover .company :global(.mark) {
+    transform: rotate(90deg);
+  }
+  .title-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  h2 {
+    margin: 0;
+    font-size: clamp(34px, 3.9vw, 60px);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+  }
+  .arrow {
+    flex: none;
+    margin-bottom: 4px;
+    transition: transform 0.35s var(--ease), color 0.35s var(--ease);
+  }
+  .card:hover .arrow,
+  .card:focus-visible .arrow {
+    transform: translateX(6px);
+    color: var(--accent);
+  }
+
+  /* Hover reveal: grows from zero height, so the title rises smoothly. */
+  .reveal {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 0.5s var(--ease), opacity 0.4s var(--ease);
+  }
+  .reveal-inner {
+    overflow: hidden;
+  }
+  .card:hover .reveal,
+  .card:focus-visible .reveal {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  .summary {
+    margin: 16px 0 10px;
+    max-width: 44ch;
+    font-size: clamp(16px, 1.25vw, 18px);
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.82);
+  }
+  .result {
+    margin: 0;
+    font-size: clamp(16px, 1.25vw, 18px);
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  /* Touch screens have no hover: show the description all the time. */
+  @media (hover: none) {
+    .reveal {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    /* Deeper fade, since the description is always on top of the image. */
+    .scrim {
+      background:
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.45) 0%, transparent 18%),
+        linear-gradient(to top, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.7) 35%, transparent 70%);
+    }
+  }
+
+  /* Phones and short screens: one card per row. */
   @media (max-width: 899px), (max-height: 639px) {
-    .snap {
-      display: none;
-    }
-    .panel {
-      position: relative;
-      height: auto;
-      min-height: 0;
+    .grid {
       grid-template-columns: minmax(0, 1fr);
-      padding-top: 0;
     }
-    /* The text fills most of the screen, so each project gets room to
-       breathe before its images. */
-    .text {
-      min-height: 60svh;
-      gap: 32px;
-      padding-top: clamp(40px, 8svh, 72px);
-      padding-bottom: clamp(24px, 4svh, 40px);
+    .cell {
+      height: auto;
+      min-height: 82svh;
+      display: flex;
     }
-    .media {
-      aspect-ratio: 4 / 3.4;
+    .card {
+      flex: 1;
+      height: auto;
+    }
+    .info {
+      bottom: clamp(24px, 4svh, 40px);
+    }
+    .arrow {
+      width: 32px;
+      height: 32px;
     }
   }
 </style>
-
-<script>
-  // Sticky panels all sit at the top of the screen, so plain #links can't
-  // tell the browser where to go. Work out each panel's place instead.
-  const stack = document.getElementById("projects");
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const stacked = window.matchMedia("(min-width: 900px) and (min-height: 640px)");
-  document.querySelectorAll<HTMLAnchorElement>("[data-go]").forEach((link) => {
-    link.addEventListener("click", (event) => {
-      if (!stack) return;
-      const panels = stack.querySelectorAll<HTMLElement>(".panel");
-      const i = Number(link.dataset.index);
-      const j = link.dataset.go === "prev" ? i - 1 : i + 1;
-      const about = document.getElementById("about");
-      let top: number;
-      if (j < 0) {
-        top = 0;
-      } else if (j >= panels.length) {
-        top = about ? about.getBoundingClientRect().top + window.scrollY : 0;
-      } else if (stacked.matches) {
-        // Stacked: every panel is one screen tall, one after another.
-        top = stack.offsetTop + j * panels[0].offsetHeight;
-      } else {
-        // Phones: panels scroll normally, so use where each one really is.
-        top = panels[j].getBoundingClientRect().top + window.scrollY;
-      }
-      event.preventDefault();
-      window.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
-    });
-  });
-</script>
