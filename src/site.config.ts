@@ -29,9 +29,17 @@ export const site = {
   // ---- Hero ---------------------------------------------------
   hero: {
     greeting: "Hi, I’m Risyad",
-    // The words inside { } take turns, one at a time.
     rolePrefix: "I’m a",
-    roles: ["Product Designer", "Storyteller", "Product Builder", "Game-Enjoyer", "Holistic Thinker"],
+    // Click the role (or the object above it) to see the next one.
+    // shape: what the object turns into for that role. Ready: "cube",
+    // "book", "cards". Any other name shows the cube for now.
+    roles: [
+      { label: "Product Designer", shape: "cube" },
+      { label: "Storyteller", shape: "book" },
+      { label: "Product Builder", shape: "cards" },
+      { label: "Game-Enjoyer", shape: "joystick" },
+      { label: "Holistic Thinker", shape: "bulb" }, 
+    ],
     roleSuffix: "from 🇮🇩",
     // Each item is one line.
     intro: [

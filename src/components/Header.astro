@@ -253,7 +253,7 @@ import Star from "./Star.astro";
       burger.setAttribute("aria-label", open ? "Close menu" : "Open menu");
       if (open) menu.querySelector<HTMLAnchorElement>("ol a")?.focus();
     };
-    burger.addEventListener("click", () => setOpen(menu.hidden));
+    burger.addEventListener("click", () => setOpen(Boolean(menu.hidden)));
     // A link closes the menu, then the page scrolls to its section.
     menu.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) =>
       a.addEventListener("click", () => setOpen(false)),

@@ -1,17 +1,25 @@
 ---
-// Abstract wireframe cube: a gridded cube whose faces ripple and warp,
-// spinning on its diagonal (standing on a corner). Drawn in 3D on a
-// <canvas>. No library needed.
+// Wireframe object that changes shape with the role shown in the hero.
+// Every shape is drawn from the same gridded cube (six faces of grid
+// lines), bent into a different form, so any shape can morph smoothly
+// into any other. Drawn in 3D on a <canvas>. No library needed.
+//
+// Shapes: "cube", "book", "cards". A role with an unknown shape shows
+// the cube. The hero tells this object which shape to show by sending a
+// "role:change" event; clicking the object asks the hero for the next
+// role with a "role:next" event.
 ---
 
-<div class="cube" aria-hidden="true">
+<div class="wire-object" aria-hidden="true">
   <canvas></canvas>
 </div>
 
 <style>
-  .cube {
+  .wire-object {
     width: clamp(220px, 26vw, 340px);
     aspect-ratio: 1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
   canvas {
     width: 100%;
@@ -22,53 +30,258 @@
 
 <script>
   type V = [number, number, number];
-  const wrap = document.querySelector<HTMLDivElement>(".cube");
+  // copy: which copy of the grid (0, 1, 2). Most shapes use one copy; the
+  // stack of cards uses three, one per card.
+  type ShapeFn = (p: V, t: number, spin: number, copy: number) => V;
+
+  const wrap = document.querySelector<HTMLDivElement>(".wire-object");
   const canvas = wrap?.querySelector("canvas");
   const ctx = canvas?.getContext("2d");
 
   if (wrap && canvas && ctx) {
-    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#ff3df0";
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#00ff99";
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const GRID = 12; // lines per face edge
-    const STEPS = 36; // points per line
-    let size = 0;
-    let dpr = 1;
 
-    // Shades of the accent: faces turned away are drawn darker.
+    // ---- Settings -------------------------------------------------
+    const SIZE = 0.15; // how big the object is inside its box
+    const SPIN = 0.35; // turning speed, radians per second
+    const MORPH = 1.1; // seconds a shape change takes
+    const GRID = 12; // grid lines per face edge
+    const RES = 36; // points along each line (a multiple of GRID)
+    const COPIES = 3; // most grid copies any shape uses
+
+    // Shades of the accent: parts turned away are drawn darker.
     const hex = accent.replace("#", "");
     const rgb = [0, 2, 4].map((n) => parseInt(hex.length === 3 ? hex[n / 2].repeat(2) : hex.slice(n, n + 2), 16));
     const shade = (k: number) => `rgb(${rgb.map((c) => Math.round(c * k)).join(",")})`;
 
-    // The six faces: normal, and the two directions across the face.
+    // The six faces of the base cube: normal, and two directions across.
     const faces: { n: V; u: V; v: V }[] = [
       { n: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1] },
-      { n: [-1, 0, 0], u: [0, 1, 0], v: [0, 0, 1] },
-      { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1] },
+      { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0] },
+      { n: [0, 1, 0], u: [0, 0, 1], v: [1, 0, 0] },
       { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },
       { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
-      { n: [0, 0, -1], u: [1, 0, 0], v: [0, 1, 0] },
+      { n: [0, 0, -1], u: [0, 1, 0], v: [1, 0, 0] },
     ];
 
-    // Stand the cube on a corner: turn its diagonal (1,1,1) to point up.
-    const axis: V = [-1 / Math.SQRT2, 0, 1 / Math.SQRT2]; // (1,1,1) x (0,1,0), normalised
-    const ang = Math.acos(1 / Math.sqrt(3));
+    // ---- Small helpers ----------------------------------------------
+    const rotX = (p: V, a: number): V => {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c];
+    };
+    const rotY = (p: V, a: number): V => {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [p[0] * c - p[2] * s, p[1], p[0] * s + p[2] * c];
+    };
+    const rotZ = (p: V, a: number): V => {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]];
+    };
     const rodrigues = (p: V, k: V, a: number): V => {
       const c = Math.cos(a), s = Math.sin(a);
       const dot = k[0] * p[0] + k[1] * p[1] + k[2] * p[2];
       const cross: V = [k[1] * p[2] - k[2] * p[1], k[2] * p[0] - k[0] * p[2], k[0] * p[1] - k[1] * p[0]];
       return [0, 1, 2].map((i) => p[i] * c + cross[i] * s + k[i] * dot * (1 - c)) as V;
     };
-
-    // Turn a point on the cube into its place on screen at time t.
-    const transform = (p: V, t: number): V => {
-      let q = rodrigues(p, axis, ang);
-      // Spin around the (now vertical) diagonal.
-      const a = t * 0.25, c = Math.cos(a), s = Math.sin(a);
-      q = [q[0] * c - q[2] * s, q[1], q[0] * s + q[2] * c];
-      // Lean it slightly towards the viewer.
-      const tl = 0.32, ct = Math.cos(tl), st = Math.sin(tl);
-      return [q[0], q[1] * ct - q[2] * st, q[1] * st + q[2] * ct];
+    const smooth = (e0: number, e1: number, x: number) => {
+      const k = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+      return k * k * (3 - 2 * k);
     };
+    const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+    // ---- Shapes -----------------------------------------------------
+    // Each shape takes a point on the base cube (each axis -1..1) and
+    // returns where that point sits on the shape. Each shape turns itself
+    // with `spin`, in the way that reads best for it.
+
+    // Product Designer: the cube, its faces rippling, standing on a corner.
+    const cornerAxis: V = [-1 / Math.SQRT2, 0, 1 / Math.SQRT2];
+    const cornerAngle = Math.acos(1 / Math.sqrt(3));
+    const cube: ShapeFn = (p, t, spin) => {
+      // Which face is this point on? The axis at ±1.
+      const ax = Math.abs(p[0]) > 0.999 ? 0 : Math.abs(p[1]) > 0.999 ? 1 : 2;
+      const [i, j] = ax === 0 ? [1, 2] : ax === 1 ? [0, 2] : [0, 1];
+      const u = p[i], v = p[j], side = p[ax];
+      const ripple =
+        0.09 * Math.sin(3.1 * u + t * 1.1 + ax * 2 * side) * Math.cos(2.6 * v - t * 0.8 + ax) +
+        0.05 * Math.sin(5.3 * (u + v) - t * 1.4 + ax * 3);
+      const edge = (1 - u * u) * (1 - v * v); // corners and edges stay put
+      const q: V = [...p] as V;
+      q[ax] = side * (1 + ripple * (0.35 + 0.65 * edge));
+      q[i] = u + 0.04 * Math.sin(2.2 * v + t * 0.9) * (1 - u * u);
+      q[j] = v + 0.04 * Math.cos(2.4 * u - t * 0.7) * (1 - v * v);
+      // Stand on a corner, then turn around the vertical.
+      return rotY(rodrigues(q, cornerAxis, cornerAngle), spin);
+    };
+
+    // Storyteller: an open book, pages fanning up from the spine, the top
+    // page gently lifting as if about to turn.
+    const book: ShapeFn = (p, t, spin) => {
+      const x = p[0], layer = (p[1] + 1) / 2, z = p[2]; // layer: 0 = cover, 1 = top page
+      const s = Math.abs(x); // 0 at the spine, 1 at the outer edge
+      const side = Math.sign(x) || 1;
+      // Page profile: rises from the spine, then flattens towards the edge.
+      const rise = Math.sin(Math.min(1, s * 1.25) * Math.PI * 0.5);
+      const lift = 0.42 * rise * (1 - 0.3 * s);
+      // The page block is thin at the spine and thicker towards the edge.
+      const thick = 0.14 * smooth(0, 0.4, s);
+      // The top pages on the right flutter, as if about to turn.
+      const flutter = side > 0 ? 0.12 * layer * layer * s * (0.5 + 0.5 * Math.sin(t * 1.6)) : 0;
+      const y = -0.2 + lift * (0.8 + 0.2 * layer) - thick * (1 - layer) + flutter;
+      const out: V = [side * (0.03 + s * 1.45), y, z * 1.05];
+      // Sway gently (a full turn would show it edge-on), then lie it down,
+      // tilted well towards the viewer.
+      return rotX(rotY(out, 0.45 * Math.sin(spin * 0.8)), -0.95);
+    };
+
+    // Product Builder: a stack of three rounded cards, fanned out behind
+    // each other, the front one with its top-right corner cut. The stack
+    // breathes and leans back now and then, like the reference.
+    const cards: ShapeFn = (p, t, spin, copy) => {
+      // The card's face comes from the base cube's x and z; y is thickness.
+      let x = p[0], y = p[2];
+      // Round the corners: push the square out onto a rounded square.
+      const n = 10;
+      const inf = Math.max(Math.abs(x), Math.abs(y));
+      const rn = Math.pow(Math.pow(Math.abs(x), n) + Math.pow(Math.abs(y), n), 1 / n) || 1;
+      x *= inf / rn;
+      y *= inf / rn;
+      
+      // Stack the cards vertically: lying flat, one above the other.
+      const breathe = 0.5 + 0.5 * Math.sin(t * 0.9);
+      const gap = 0.35 + 0.1 * breathe; // space between cards
+      const out: V = [
+        x * 0.9 + copy * 0.05,                 // left/right shift per card
+        p[1] * 0.05 + (1 - copy) * gap,        // height: card 0 on top
+        y * 0.9 - copy * 0.05,                 // front/back shift per card
+      ];
+      // Sway, and tilt towards the viewer so the top card's face shows.
+      return rotX(rotY(out, 0.5 * Math.sin(spin * 0.8)), -0.75);
+    };
+
+    // Game-Enjoyer: an arcade joystick. Three parts, one grid copy each:
+    // copy 0 the ball on top, copy 1 the shaft, copy 2 the base. The stick
+    // wiggles as if someone is playing.
+    const joystick: ShapeFn = (p, t, spin, copy) => {
+      const [x, y, z] = p;
+      // Square to round, keeping the grid even (for the shaft and base).
+      const dx = x * Math.sqrt(1 - (z * z) / 2), dz = z * Math.sqrt(1 - (x * x) / 2);
+      // Where the stick points right now: small circles, like play.
+      const tiltA = 0.32 * Math.sin(t * 1.7), tiltB = 0.26 * Math.sin(t * 1.1 + 1);
+      const stick = (q: V): V => {
+        // Tilt around the pivot at the top of the base.
+        const pivot = -0.42;
+        const r = rotZ(rotX([q[0], q[1] - pivot, q[2]], tiltA), tiltB);
+        return [r[0], r[1] + pivot, r[2]];
+      };
+      let out: V;
+      if (copy === 2) {
+        // Base: a low box with soft corners.
+        const n = 4;
+        const inf = Math.max(Math.abs(x), Math.abs(z));
+        const rn = Math.pow(Math.pow(Math.abs(x), n) + Math.pow(Math.abs(z), n), 1 / n) || 1;
+        out = [x * (inf / rn) * 0.95, -0.55 + y * 0.13, z * (inf / rn) * 0.7];
+      } else if (copy === 1) {
+        // Shaft: a thin cylinder rising from the base.
+        out = stick([dx * 0.08, -0.42 + (y + 1) * 0.42, dz * 0.08]);
+      } else {
+        // Ball: a sphere on top of the shaft.
+        const len = Math.hypot(x, y, z) || 1;
+        out = stick([(x / len) * 0.27, 0.62 + (y / len) * 0.27, (z / len) * 0.27]);
+      }
+      // Turn slowly, tilted towards the viewer so the base's top shows.
+      return rotX(rotY(out, spin * 0.5), -0.6);
+    };
+
+    // Holistic Thinker: a light bulb. One surface turned around the
+    // vertical axis: round glass, a narrowing neck, a ridged screw base.
+    const bulbProfile = (s: number): [number, number] => {
+      // s runs 0 (top of the glass) to 1 (bottom of the base); returns
+      // [height, radius] at that point of the outline.
+      if (s < 0.6) {
+        const a = (s / 0.6) * 0.8 * Math.PI;
+        return [0.34 + 0.72 * Math.cos(a), 0.72 * Math.sin(a)];
+      }
+      const yEnd = 0.34 + 0.72 * Math.cos(0.8 * Math.PI), rEnd = 0.72 * Math.sin(0.8 * Math.PI);
+      if (s < 0.72) {
+        const k = smooth(0, 1, (s - 0.6) / 0.12);
+        return [yEnd + (-0.46 - yEnd) * k, rEnd + (0.27 - rEnd) * k];
+      }
+      if (s < 0.94) {
+        const k = (s - 0.72) / 0.22;
+        const ridge = 0.035 * Math.max(0, Math.sin(k * Math.PI * 4)); // screw thread
+        return [-0.46 - k * 0.4, 0.27 - k * 0.04 + ridge];
+      }
+      const k = (s - 0.94) / 0.06;
+      return [-0.86 - k * 0.1, 0.23 * (1 - k)];
+    };
+    const bulb: ShapeFn = (p, t, spin) => {
+      // Direction of the base-cube point, as angles on a sphere.
+      const len = Math.hypot(p[0], p[1], p[2]) || 1;
+      const theta = Math.acos(Math.max(-1, Math.min(1, p[1] / len))); // 0 at top
+      const phi = Math.atan2(p[2], p[0]);
+      const [h, r] = bulbProfile(theta / Math.PI);
+      const out: V = [r * Math.cos(phi), h + 0.08, r * Math.sin(phi)];
+      // A gentle sway; the turn makes the grid lines drift round it.
+      return rotX(rotZ(rotY(out, spin * 0.5), 0.12 * Math.sin(t * 0.8)), -0.2);
+    };
+
+    const shapes: Record<string, ShapeFn> = { cube, book, cards, joystick, bulb };
+    const pick = (name: string | undefined) => shapes[name ?? ""] ?? cube;
+    // Flat shapes squash one axis of the base cube. Lines stacked along that
+    // axis would crowd into a solid blob, so only every Nth one is drawn.
+    // A list gives one setting per grid copy (for shapes made of parts).
+    type Thin = { axis: number; every: number } | undefined;
+    const thinAxis = new Map<ShapeFn, Thin | Thin[]>([
+      [book, { axis: 1, every: 4 }], // a few lines suggest the stack of pages
+      [cards, { axis: 1, every: 12 }], // just each card's outline
+      // Joystick: ball and shaft are small, so every 3rd line in all
+      // directions (axis -1); the flat base, just its outline.
+      [joystick, [{ axis: -1, every: 3 }, { axis: -1, every: 3 }, { axis: 1, every: 12 }]],
+    ]);
+    const thinFor = (v: Thin | Thin[], copy: number) => (Array.isArray(v) ? v[copy] : v);
+    // How many grid copies each shape uses (one, unless listed here).
+    const copiesOf = (fn: ShapeFn) => (fn === cards || fn === joystick ? 3 : 1);
+    // Shapes whose back copies are drawn as outlines only.
+    const outlineBehind = (fn: ShapeFn) => fn === cards;
+
+    // ---- Morphing -----------------------------------------------------
+    // The shape on screen is a blend: from one shape to the next.
+    let fromFn: ShapeFn = cube;
+    let toFn: ShapeFn = cube;
+    let fromThin: Thin | Thin[];
+    let fromCopies = 1;
+    let morphStart = -1e9;
+    const progress = (now: number) => (reduce ? 1 : Math.min(1, (now - morphStart) / (MORPH * 1000)));
+
+    const blend = (a: ShapeFn, b: ShapeFn, k: number): ShapeFn => (p, t, spin, copy) => {
+      if (k <= 0) return a(p, t, spin, copy);
+      if (k >= 1) return b(p, t, spin, copy);
+      const pa = a(p, t, spin, copy), pb = b(p, t, spin, copy);
+      return [pa[0] + (pb[0] - pa[0]) * k, pa[1] + (pb[1] - pa[1]) * k, pa[2] + (pb[2] - pa[2]) * k];
+    };
+
+    const morphTo = (name: string | undefined) => {
+      const now = performance.now();
+      // Start from whatever is on screen now, even mid-morph.
+      const k = ease(progress(now));
+      fromThin = k >= 0.5 ? thinAxis.get(toFn) : fromThin;
+      fromCopies = k >= 1 ? copiesOf(toFn) : Math.max(fromCopies, copiesOf(toFn));
+      fromFn = k >= 1 ? toFn : blend(fromFn, toFn, k);
+      toFn = pick(name);
+      morphStart = now;
+      start();
+      if (reduce) draw(now);
+    };
+
+    // ---- Drawing ------------------------------------------------------
+    let size = 0;
+    let dpr = 1;
+    let angle = 0; // spin, passed to each shape
+    let last = performance.now();
+    const pts = new Float32Array(COPIES * 6 * (RES + 1) * (RES + 1) * 3); // screen x, y and depth
+    const facing = new Float32Array(COPIES * 6 * (RES + 1) * (RES + 1));
 
     const resize = () => {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -77,87 +290,165 @@
       canvas.height = size * dpr;
     };
 
-    const draw = (time: number) => {
-      const t = time / 1000;
+    const draw = (now: number) => {
+      const t = now / 1000;
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const k = progress(now);
+      const e = ease(k);
+      const shape = blend(fromFn, toFn, e);
+      // A quicker turn and a small shrink while morphing hide the in-between.
+      const burst = Math.sin(Math.PI * k);
+      if (!reduce) angle += dt * (SPIN + 3.2 * burst);
+      const shrink = 1 - 0.12 * burst;
+
+      const scale = size * SIZE * shrink;
+      const f = 4.2;
+      const n1 = RES + 1;
+      // Grid copies in use: during a morph, whichever shape needs more.
+      const used = k >= 1 ? copiesOf(toFn) : Math.max(fromCopies, copiesOf(toFn));
+
+      // 1. Place every grid point on screen.
+      for (let copy = 0; copy < used; copy++) faces.forEach((face, f0) => {
+        const fi = copy * 6 + f0;
+        for (let i = 0; i <= RES; i++) {
+          for (let j = 0; j <= RES; j++) {
+            const a = -1 + (2 * i) / RES, b = -1 + (2 * j) / RES;
+            const p: V = [0, 1, 2].map((c) => face.n[c] + face.u[c] * a + face.v[c] * b) as V;
+            const q = rotX(shape(p, t, angle, copy), 0.32);
+            const s = f / (f + q[2]);
+            const at = ((fi * n1 + i) * n1 + j) * 3;
+            pts[at] = size / 2 + q[0] * s * scale;
+            pts[at + 1] = size / 2 - q[1] * s * scale;
+            pts[at + 2] = q[2];
+          }
+        }
+      });
+
+      // 2. Work out which way each little patch faces (towards us or away),
+      //    from its neighbours on screen.
+      for (let fi = 0; fi < used * 6; fi++) {
+        for (let i = 0; i <= RES; i++) {
+          for (let j = 0; j <= RES; j++) {
+            const i0 = Math.max(0, i - 1), i1 = Math.min(RES, i + 1);
+            const j0 = Math.max(0, j - 1), j1 = Math.min(RES, j + 1);
+            const A = ((fi * n1 + i1) * n1 + j) * 3, B = ((fi * n1 + i0) * n1 + j) * 3;
+            const C = ((fi * n1 + i) * n1 + j1) * 3, D = ((fi * n1 + i) * n1 + j0) * 3;
+            const ux = pts[A] - pts[B], uy = pts[A + 1] - pts[B + 1];
+            const vx = pts[C] - pts[D], vy = pts[C + 1] - pts[D + 1];
+            // Screen-space winding: positive when the patch faces the viewer.
+            const cross = ux * vy - uy * vx;
+            const len = Math.hypot(ux, uy) * Math.hypot(vx, vy) || 1;
+            facing[(fi * n1 + i) * n1 + j] = cross / len;
+          }
+        }
+      }
+
+      // 3. Draw the grid lines, skipping the parts that face away.
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, size, size);
-      ctx.lineJoin = "round";
-      const scale = size * 0.15;
-      const f = 4.2;
-      const toScreen = (q: V) => {
-        const k = f / (f + q[2]);
-        return [size / 2 + q[0] * k * scale, size / 2 - q[1] * k * scale];
-      };
-
-      for (const face of faces) {
-        // Skip faces turned away from the viewer.
-        const n = transform(face.n, t);
-        if (n[2] > 0.02) continue;
-        const facing = Math.min(1, -n[2] * 1.2);
-        ctx.strokeStyle = shade(0.25 + 0.55 * facing);
-        ctx.lineWidth = (0.9 + 0.7 * facing) * (size / 340);
-
-        // A point on this face, warped by slow ripples.
-        const at = (u: number, v: number): V => {
-          const ripple =
-            0.09 * Math.sin(3.1 * u + t * 1.1 + face.n[0] * 2) * Math.cos(2.6 * v - t * 0.8 + face.n[1] * 2) +
-            0.05 * Math.sin(5.3 * (u + v) - t * 1.4 + face.n[2] * 3);
-          const edge = (1 - u * u) * (1 - v * v); // corners and edges stay put
-          const d = ripple * (0.35 + 0.65 * edge);
-          const su = 0.04 * Math.sin(2.2 * v + t * 0.9) * (1 - u * u);
-          const sv = 0.04 * Math.cos(2.4 * u - t * 0.7) * (1 - v * v);
-          const p: V = [0, 1, 2].map(
-            (i) => face.n[i] * (1 + d) + face.u[i] * (u + su) + face.v[i] * (v + sv),
-          ) as V;
-          return transform(p, t);
-        };
-
-        for (let g = 0; g <= GRID; g++) {
-          const fixed = -1 + (2 * g) / GRID;
-          // Lines one way…
+      ctx.lineCap = "round";
+      const step = RES / GRID;
+      const thin = e < 0.5 ? fromThin : thinAxis.get(toFn);
+      const axisOf = (d: V) => (d[0] ? 0 : d[1] ? 1 : 2);
+      const line = (fi: number, along: "i" | "j", fixed: number) => {
+        for (let m = 0; m < RES; m++) {
+          const [i0, j0, i1, j1] = along === "i" ? [m, fixed, m + 1, fixed] : [fixed, m, fixed, m + 1];
+          const a = (fi * n1 + i0) * n1 + j0, b = (fi * n1 + i1) * n1 + j1;
+          const fc = (facing[a] + facing[b]) / 2;
+          if (fc < 0.02) continue;
+          const lit = Math.min(1, fc * 1.4) * (1 - 0.22 * Math.floor(fi / 6)); // cards further back are dimmer
+          ctx.strokeStyle = shade(0.45 + 0.55 * lit);
+          ctx.lineWidth = (0.9 + 0.7 * lit) * (size / 340);
           ctx.beginPath();
-          for (let k = 0; k <= STEPS; k++) {
-            const [x, y] = toScreen(at(fixed, -1 + (2 * k) / STEPS));
-            k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-          }
-          ctx.stroke();
-          // …and the other.
-          ctx.beginPath();
-          for (let k = 0; k <= STEPS; k++) {
-            const [x, y] = toScreen(at(-1 + (2 * k) / STEPS, fixed));
-            k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-          }
+          ctx.moveTo(pts[a * 3], pts[a * 3 + 1]);
+          ctx.lineTo(pts[b * 3], pts[b * 3 + 1]);
           ctx.stroke();
         }
+      };
+      // A stack (several copies) is drawn back to front. Each card first
+      // blacks out what's behind it, so the stack reads as solid cards.
+      const stacked = e < 0.5 ? fromCopies > 1 : copiesOf(toFn) > 1;
+      const backOutline = stacked && outlineBehind(e < 0.5 ? fromFn : toFn);
+      const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#000";
+      for (let copy = used - 1; copy >= 0; copy--) {
+        if (stacked) {
+          ctx.fillStyle = bg;
+          ctx.strokeStyle = bg;
+          ctx.lineWidth = 1;
+          faces.forEach((_, f0) => {
+            const fi = copy * 6 + f0;
+            for (let i = 0; i < RES; i += step) {
+              for (let j = 0; j < RES; j += step) {
+                const c = (fi * n1 + i + step / 2) * n1 + j + step / 2;
+                if (facing[c] < 0.02) continue;
+                const q = [
+                  (fi * n1 + i) * n1 + j,
+                  (fi * n1 + i + step) * n1 + j,
+                  (fi * n1 + i + step) * n1 + j + step,
+                  (fi * n1 + i) * n1 + j + step,
+                ];
+                ctx.beginPath();
+                q.forEach((v, n) => (n ? ctx.lineTo(pts[v * 3], pts[v * 3 + 1]) : ctx.moveTo(pts[v * 3], pts[v * 3 + 1])));
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke(); // closes hairline gaps between patches
+              }
+            }
+          });
+        }
+        faces.forEach((face, f0) => {
+          const fi = copy * 6 + f0;
+          for (let g = 0; g <= GRID; g++) {
+            // Lines running along u sit at fixed v (and the other way round).
+            // Skip the ones stacked along a squashed axis, except the edges.
+            const keep = (stackAxis: number) =>
+              (!thinFor(thin, copy) ||
+                (thinFor(thin, copy)!.axis !== -1 && thinFor(thin, copy)!.axis !== stackAxis) ||
+                g === 0 || g === GRID || g % thinFor(thin, copy)!.every === 0) &&
+              // Cards behind the front one: outline only. Front card: every
+              // other line, so it reads as a calm card, not a net.
+              (!backOutline || g === 0 || g === GRID || (copy === 0 && g % 2 === 0));
+            if (keep(axisOf(face.v))) line(fi, "i", g * step);
+            if (keep(axisOf(face.u))) line(fi, "j", g * step);
+          }
+        });
       }
     };
 
+    // ---- Loop -----------------------------------------------------------
     let raf = 0;
     let visible = true;
-    const loop = (time: number) => {
-      draw(time);
+    const loop = (now: number) => {
+      draw(now);
       raf = requestAnimationFrame(loop);
     };
-    const start = () => {
+    function start() {
       if (!raf && visible && !document.hidden && !reduce) raf = requestAnimationFrame(loop);
-    };
+    }
     const stop = () => {
       cancelAnimationFrame(raf);
       raf = 0;
     };
 
     resize();
-    draw(1500); // first frame, also the still frame under reduced motion
+    angle = 0.6;
+    draw(performance.now()); // first frame, also the still frame under reduced motion
     window.addEventListener("resize", () => {
       resize();
       draw(performance.now());
     });
-    // Pause when the hero is off screen or the tab is hidden.
     new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       visible ? start() : stop();
     }).observe(wrap);
     document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
+
+    // ---- Talking to the hero -------------------------------------------
+    window.addEventListener("role:change", (event) => {
+      morphTo((event as CustomEvent<{ shape?: string }>).detail?.shape);
+    });
+    wrap.addEventListener("click", () => window.dispatchEvent(new CustomEvent("role:next")));
     start();
   }
 </script>
