@@ -1,0 +1,292 @@
+diff --git a/src/components/Hero.astro b/src/components/Hero.astro
+index 40d1a5b..a895e48 100644
+--- a/src/components/Hero.astro
++++ b/src/components/Hero.astro
+@@ -3,6 +3,12 @@ import { site } from "../site.config";
+ import WireObject from "./WireObject.astro";
+ import Star from "./Star.astro";
+ const { hero } = site;
++// Split-flap board: one tile per letter, as many tiles as the longest role.
++const tiles = Math.max(...hero.roles.map((r) => r.label.length));
++const pad = (label: string) => {
++  const spare = tiles - label.length;
++  return " ".repeat(Math.floor(spare / 2)) + label + " ".repeat(Math.ceil(spare / 2));
++};
+ ---
+ 
+ <section id="top" class="hero screen">
+@@ -18,7 +24,11 @@ const { hero } = site;
+       <p class="role">
+         {hero.rolePrefix}{" "}
+         <button class="type" type="button" data-roles={JSON.stringify(hero.roles)} aria-label={`${hero.roles[0].label}. Show next role`}>
+-          <span class="slot"><span class="typed">{hero.roles[0].label}</span>{hero.roles.map((r) => <span class="ghost" aria-hidden="true">{r.label}</span>)}</span>
++          <span class="flap" aria-hidden="true">
++            {[...pad(hero.roles[0].label)].map((ch) => (
++              <span class="tile" data-ch={ch}><span class="half top"><span>{ch}</span></span><span class="half bottom"><span>{ch}</span></span></span>
++            ))}
++          </span>
+           <svg class="cycle" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+         </button>
+       </p>
+@@ -66,23 +76,6 @@ const { hero } = site;
+   .center > :nth-child(3) { animation-delay: 0.18s; }
+   .center > :nth-child(4) { animation-delay: 0.26s; }
+ 
+-  .slot {
+-    display: inline-grid;
+-    text-align: center;
+-  }
+-  .slot > * {
+-    grid-area: 1 / 1;
+-  }
+-  /* The scrambling text never widens the pill: its width comes from the
+-     invisible copies of every role (.ghost) only. */
+-  .typed {
+-    contain: inline-size;
+-    overflow: hidden;
+-    white-space: nowrap;
+-  }
+-  .ghost {
+-    visibility: hidden;
+-  }
+ 
+   h1 {
+     font-size: clamp(32px, 3.4vw, 48px);
+@@ -156,6 +149,90 @@ const { hero } = site;
+   @keyframes blink {
+     50% { opacity: 0; }
+   }
++  /* ---- Split-flap board ---------------------------------------------
++     Each tile is split across the middle. To change a letter, the top
++     half (old letter) folds down and the bottom half (new letter) folds
++     in, like an airport departure board. Tiles made by the script need
++     :global(), since Astro only scopes styles to markup written here. */
++  .flap {
++    display: inline-flex;
++    gap: 2px;
++    font-size: 0.88em;
++    font-weight: 700;
++    text-transform: uppercase;
++  }
++  .flap :global(.tile) {
++    position: relative;
++    width: 0.8em;
++    height: 1.5em;
++    perspective: 180px;
++  }
++  /* The split line across the middle of each tile. */
++  .flap :global(.tile)::after {
++    content: "";
++    position: absolute;
++    left: 0;
++    right: 0;
++    top: calc(50% - 0.5px);
++    height: 1px;
++    background: rgba(0, 0, 0, 0.85);
++    z-index: 3;
++  }
++  .flap :global(.half) {
++    position: absolute;
++    left: 0;
++    right: 0;
++    height: 50%;
++    overflow: hidden;
++    background: #161616;
++    color: #fff;
++  }
++  .flap :global(.half.top) {
++    top: 0;
++    border-radius: 3px 3px 0 0;
++  }
++  .flap :global(.half.bottom) {
++    bottom: 0;
++    border-radius: 0 0 3px 3px;
++    background: #121212;
++  }
++  .flap :global(.half > span) {
++    position: absolute;
++    left: 0;
++    right: 0;
++    height: 200%;
++    display: flex;
++    align-items: center;
++    justify-content: center;
++    line-height: 1;
++  }
++  .flap :global(.half.top > span) {
++    top: 0;
++  }
++  .flap :global(.half.bottom > span) {
++    top: -100%;
++  }
++  /* The two moving halves during a flip. */
++  .flap :global(.half.flip) {
++    z-index: 2;
++    backface-visibility: hidden;
++  }
++  .flap :global(.half.top.flip) {
++    transform-origin: 50% 100%;
++    animation: flap-down var(--half, 50ms) ease-in forwards;
++  }
++  .flap :global(.half.bottom.flip) {
++    transform-origin: 50% 0%;
++    transform: rotateX(90deg);
++    animation: flap-in var(--half, 50ms) ease-out forwards var(--half, 50ms);
++  }
++  @keyframes flap-down {
++    to { transform: rotateX(-90deg); }
++  }
++  @keyframes flap-in {
++    to { transform: rotateX(0deg); }
++  }
++
+   .intro {
+     font-size: clamp(16px, 1.3vw, 19px);
+     line-height: 1.5;
+@@ -165,10 +242,6 @@ const { hero } = site;
+   .intro span {
+     display: block;
+   }
+-    /* Keep the line steady when the word is fully deleted. */
+-  .typed:empty::before {
+-    content: "\200b";
+-  }
+ 
+   .cta {
+     display: inline-flex;
+@@ -229,60 +302,83 @@ const { hero } = site;
+ 
+ <script>
+   // The role inside the hero changes when the visitor clicks it (or the
+-  // object above it): the word scrambles into the next one, and the object
+-  // morphs into that role's shape.
++  // object above it): the split-flap tiles flip to the next role, and the
++  // object morphs into that role's shape.
+   type Role = { label: string; shape?: string };
+   const button = document.querySelector<HTMLButtonElement>("button.type");
+-  const typed = button?.querySelector<HTMLElement>(".typed");
++  const board = button?.querySelector<HTMLElement>(".flap");
+   const live = button?.nextElementSibling as HTMLElement | null;
+   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ 
+-  if (button && typed) {
++  if (button && board) {
+     const roles: Role[] = JSON.parse(button.dataset.roles || "[]");
+-    const DURATION = 550; // ms the scramble takes
+-    const GLYPHS = "!<>-_\\/[]{}=+*^?#%&@ABCDEFGHJKLMNPQRSTUVWXYZ0123456789";
++    const tiles = [...board.querySelectorAll<HTMLElement>(".tile")];
++    const HALF = 50; // ms for one half of a flap to fold (a flip is two halves)
++    const STAGGER = 28; // ms between neighbouring tiles starting
++    const EXTRA = 3; // most random letters a tile flips through before landing
++    const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ-";
++    board.style.setProperty("--half", `${HALF}ms`);
+     let index = 0;
+-    let frame = 0;
++    let run = 0; // bumps on every click, so an older flip sequence stops
+ 
+-    const announce = (role: Role) => {
+-      button.setAttribute("aria-label", `${role.label}. Show next role`);
+-      if (live) live.textContent = role.label;
++    const pad = (label: string) => {
++      const spare = tiles.length - label.length;
++      return " ".repeat(Math.floor(spare / 2)) + label + " ".repeat(Math.ceil(spare / 2));
++    };
++    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
++    const half = (which: "top" | "bottom", ch: string) => {
++      const el = document.createElement("span");
++      el.className = `half ${which} flip`;
++      const inner = document.createElement("span");
++      inner.textContent = ch;
++      el.append(inner);
++      return el;
++    };
++    const show = (tile: HTMLElement, ch: string) => {
++      tile.dataset.ch = ch;
++      tile.querySelectorAll<HTMLElement>(".half:not(.flip) > span").forEach((s) => (s.textContent = ch));
+     };
+ 
+-    // Text scramble: random characters flicker in each letter's place, then
+-    // settle, left to right, into the new word.
+-    const scrambleTo = (word: string) => {
+-      cancelAnimationFrame(frame);
+-      if (reduce) {
+-        typed.textContent = word;
+-        return;
++    // Flip one tile once, from its letter to `ch`.
++    const flipOnce = async (tile: HTMLElement, ch: string) => {
++      const from = tile.dataset.ch ?? " ";
++      const [top, bottom] = tile.querySelectorAll<HTMLElement>(".half:not(.flip) > span");
++      top.textContent = ch; // new letter waits behind the folding top half
++      const down = half("top", from);
++      const up = half("bottom", ch);
++      tile.append(down, up);
++      await wait(HALF * 2);
++      bottom.textContent = ch;
++      tile.dataset.ch = ch;
++      down.remove();
++      up.remove();
++    };
++
++    // Flip one tile through a few random letters, then land on its target.
++    const flipTile = async (tile: HTMLElement, target: string, delay: number, me: number) => {
++      tile.querySelectorAll(".flip").forEach((el) => el.remove());
++      if ((tile.dataset.ch ?? " ") === target) return;
++      await wait(delay);
++      const steps = target === " " ? 1 : 1 + Math.floor(Math.random() * (EXTRA + 1));
++      for (let n = 0; n < steps; n++) {
++        if (me !== run) return; // a newer click took over
++        const ch = n === steps - 1 ? target : LETTERS[Math.floor(Math.random() * LETTERS.length)];
++        await flipOnce(tile, ch);
+       }
+-      const from = typed.textContent || "";
+-      const length = Math.max(from.length, word.length);
+-      // Each letter settles at its own moment, roughly left to right.
+-      const settle = Array.from({ length }, (_, i) => (0.35 + 0.65 * (i / Math.max(1, length - 1))) * DURATION * (0.85 + Math.random() * 0.3));
+-      const start = performance.now();
+-      let lastSwap = 0;
+-      let noise: string[] = [];
+-      const tick = (now: number) => {
+-        const elapsed = now - start;
+-        // New random characters every ~45 ms, so the flicker is readable.
+-        if (now - lastSwap > 45) {
+-          noise = Array.from({ length }, () => GLYPHS[Math.floor(Math.random() * GLYPHS.length)]);
+-          lastSwap = now;
+-        }
+-        let out = "";
+-        for (let i = 0; i < length; i++) {
+-          const target = word[i] ?? "";
+-          if (elapsed >= settle[i]) out += target;
+-          else if (target === " " || (target === "" && elapsed > settle[i] * 0.6)) out += target;
+-          else out += noise[i];
+-        }
+-        typed.textContent = out;
+-        if (elapsed < DURATION * 1.15) frame = requestAnimationFrame(tick);
+-        else typed.textContent = word;
+-      };
+-      frame = requestAnimationFrame(tick);
++    };
++
++    const flipTo = (label: string) => {
++      const me = ++run;
++      const text = pad(label);
++      tiles.forEach((tile, i) => {
++        if (reduce) show(tile, text[i]);
++        else flipTile(tile, text[i], i * STAGGER, me);
++      });
++    };
++
++    const announce = (role: Role) => {
++      button.setAttribute("aria-label", `${role.label}. Show next role`);
++      if (live) live.textContent = role.label;
+     };
+ 
+     const next = () => {
+@@ -290,7 +386,7 @@ const { hero } = site;
+       button.classList.add("used");
+       index = (index + 1) % roles.length;
+       const role = roles[index];
+-      scrambleTo(role.label);
++      flipTo(role.label);
+       announce(role);
+       window.dispatchEvent(new CustomEvent("role:change", { detail: { shape: role.shape } }));
+     };

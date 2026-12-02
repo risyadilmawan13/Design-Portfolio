@@ -73,6 +73,13 @@ const { hero } = site;
   .slot > * {
     grid-area: 1 / 1;
   }
+  /* The scrambling text never widens the pill: its width comes from the
+     invisible copies of every role (.ghost) only. */
+  .typed {
+    contain: inline-size;
+    overflow: hidden;
+    white-space: nowrap;
+  }
   .ghost {
     visibility: hidden;
   }
@@ -222,8 +229,8 @@ const { hero } = site;
 
 <script>
   // The role inside the hero changes when the visitor clicks it (or the
-  // object above it): the word is deleted, the next one typed, and the
-  // object morphs into that role's shape.
+  // object above it): the word scrambles into the next one, and the object
+  // morphs into that role's shape.
   type Role = { label: string; shape?: string };
   const button = document.querySelector<HTMLButtonElement>("button.type");
   const typed = button?.querySelector<HTMLElement>(".typed");
@@ -232,34 +239,50 @@ const { hero } = site;
 
   if (button && typed) {
     const roles: Role[] = JSON.parse(button.dataset.roles || "[]");
-    const TYPE = 60; // ms per letter typed
-    const DELETE = 28; // ms per letter deleted
+    const DURATION = 600; // ms the scramble takes
+    const GLYPHS = "![]=^?#%&@ACAB1312+*{}";
     let index = 0;
-    let timer = 0;
+    let frame = 0;
 
     const announce = (role: Role) => {
       button.setAttribute("aria-label", `${role.label}. Show next role`);
       if (live) live.textContent = role.label;
     };
 
-    // Delete what's there, then type the new word.
-    const typeTo = (word: string) => {
-      clearTimeout(timer);
+    // Text scramble: random characters flicker in each letter's place, then
+    // settle, left to right, into the new word.
+    const scrambleTo = (word: string) => {
+      cancelAnimationFrame(frame);
       if (reduce) {
         typed.textContent = word;
         return;
       }
-      const tick = () => {
-        const now = typed.textContent || "";
-        if (!word.startsWith(now)) {
-          typed.textContent = now.slice(0, -1);
-          timer = window.setTimeout(tick, DELETE);
-        } else if (now.length < word.length) {
-          typed.textContent = word.slice(0, now.length + 1);
-          timer = window.setTimeout(tick, TYPE);
+      const from = typed.textContent || "";
+      const length = Math.max(from.length, word.length);
+      // Each letter settles at its own moment, roughly left to right.
+      const settle = Array.from({ length }, (_, i) => (0.35 + 0.65 * (i / Math.max(1, length - 1))) * DURATION * (0.85 + Math.random() * 0.3));
+      const start = performance.now();
+      let lastSwap = 0;
+      let noise: string[] = [];
+      const tick = (now: number) => {
+        const elapsed = now - start;
+        // New random characters every ~100 ms, so the flicker is readable.
+        if (now - lastSwap > 100) {
+          noise = Array.from({ length }, () => GLYPHS[Math.floor(Math.random() * GLYPHS.length)]);
+          lastSwap = now;
         }
+        let out = "";
+        for (let i = 0; i < length; i++) {
+          const target = word[i] ?? "";
+          if (elapsed >= settle[i]) out += target;
+          else if (target === " " || (target === "" && elapsed > settle[i] * 0.6)) out += target;
+          else out += noise[i];
+        }
+        typed.textContent = out;
+        if (elapsed < DURATION * 1.15) frame = requestAnimationFrame(tick);
+        else typed.textContent = word;
       };
-      tick();
+      frame = requestAnimationFrame(tick);
     };
 
     const next = () => {
@@ -267,7 +290,7 @@ const { hero } = site;
       button.classList.add("used");
       index = (index + 1) % roles.length;
       const role = roles[index];
-      typeTo(role.label);
+      scrambleTo(role.label);
       announce(role);
       window.dispatchEvent(new CustomEvent("role:change", { detail: { shape: role.shape } }));
     };

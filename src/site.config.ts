@@ -37,7 +37,7 @@ export const site = {
       { label: "Product Designer", shape: "cube" },
       { label: "Storyteller", shape: "book" },
       { label: "Product Builder", shape: "cards" },
-      { label: "Game-Enjoyer", shape: "joystick" },
+      { label: "Game-Maker", shape: "joystick" },
       { label: "Holistic Thinker", shape: "bulb" }, 
     ],
     roleSuffix: "from 🇮🇩",
