@@ -137,7 +137,10 @@ export const site = {
     text: "#ffffff", // main text
     muted: "#a3a3a3", // secondary text
     border: "rgba(255, 255, 255, 0.16)", // thin lines
-    accent: "#00ff99", // green: wireframe cube, stars, braces, results
+    accent: "#a5ff1e", // green: wireframe cube, stars, braces, results
+    // Soft grainy glow behind the hero. Kept faint so text stays readable.
+    glowA: "#a5ff1e", // violet
+    glowB: "#998CEB", // lime
   },
 };
 

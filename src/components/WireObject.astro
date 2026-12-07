@@ -368,11 +368,13 @@
       };
       // A stack (several copies) is drawn back to front. Each card first
       // blacks out what's behind it, so the stack reads as solid cards.
+      // Every shape gets that fill, so the hero's glow behind the object
+      // never shows through the gaps in its wireframe.
       const stacked = e < 0.5 ? fromCopies > 1 : copiesOf(toFn) > 1;
       const backOutline = stacked && outlineBehind(e < 0.5 ? fromFn : toFn);
       const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#000";
       for (let copy = used - 1; copy >= 0; copy--) {
-        if (stacked) {
+        {
           ctx.fillStyle = bg;
           ctx.strokeStyle = bg;
           ctx.lineWidth = 1;
