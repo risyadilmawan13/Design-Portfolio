@@ -32,15 +32,16 @@ export const site = {
     rolePrefix: "I’m a",
     // Click the role (or the object above it) to see the next one.
     // shape: what the object turns into for that role. Ready: "cube",
-    // "book", "cards". Any other name shows the cube for now.
+    // "book", "cards", "joystick", "bulb", "browser". Any other name shows
+    // the cube for now.
     roles: [
       { label: "Product Designer", shape: "cube" },
       { label: "Storyteller", shape: "book" },
       { label: "Product Builder", shape: "cards" },
+      { label: "UI Engineer", shape: "browser" },
       { label: "Game-Maker", shape: "joystick" },
-      { label: "Holistic Thinker", shape: "bulb" }, 
+      { label: "Holistic Thinker", shape: "bulb" },
     ],
-    roleSuffix: "from 🇮🇩",
     // Each item is one line.
     intro: [
       "8+ years of shipping fintech and e-commerce products.",

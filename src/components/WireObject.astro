@@ -4,7 +4,7 @@
 // lines), bent into a different form, so any shape can morph smoothly
 // into any other. Drawn in 3D on a <canvas>. No library needed.
 //
-// Shapes: "cube", "book", "cards". A role with an unknown shape shows
+// Shapes: "cube", "book", "cards", "joystick", "bulb", "browser". A role with an unknown shape shows
 // the cube. The hero tells this object which shape to show by sending a
 // "role:change" event; clicking the object asks the hero for the next
 // role with a "role:next" event.
@@ -227,7 +227,41 @@
       return rotX(rotZ(rotY(out, spin * 0.5), 0.12 * Math.sin(t * 0.8)), -0.2);
     };
 
-    const shapes: Record<string, ShapeFn> = { cube, book, cards, joystick, bulb };
+    // UI Engineer: a browser window with a pointer. Two parts, one grid
+    // copy each: copy 0 the title bar, copy 1 the window itself. The window
+    // is drawn as an outline only, so the screen stays blank; the title bar
+    // keeps a few grid lines. The arrow pointer has a notch, which the grid
+    // can't take, so it is drawn on its own (see drawPointer).
+    const roundRect = (x: number, y: number): [number, number] => {
+      // Square to rounded square (as for the cards).
+      const n = 10;
+      const inf = Math.max(Math.abs(x), Math.abs(y));
+      const rn = Math.pow(Math.pow(Math.abs(x), n) + Math.pow(Math.abs(y), n), 1 / n) || 1;
+      return [x * (inf / rn), y * (inf / rn)];
+    };
+    const BROWSER_SCALE = 1.5;
+    // Scale, float gently, sway (a full turn would show it edge-on), and tip
+    // back a little. Shared by the window and its pointer.
+    const browserPose = (p: V, t: number, spin: number): V => {
+      const out: V = [p[0] * BROWSER_SCALE, p[1] * BROWSER_SCALE + 0.05 * Math.sin(t * 1.2), p[2] * BROWSER_SCALE];
+      return rotX(rotY(out, 0.5 * Math.sin(spin * 0.8)), -0.12);
+    };
+    const browser: ShapeFn = (p, t, spin, copy) => {
+      const [x, y] = roundRect(p[0], p[1]);
+      // The window is 2.4 wide and 1.7 tall; the bar runs across its top.
+      const out: V =
+        copy === 1
+          ? [x * 1.2, y * 0.85, p[2] * 0.06]
+          : [x * 1.2, 0.68 + y * 0.17, -0.09 + p[2] * 0.04];
+      return browserPose(out, t, spin);
+    };
+    // The pointer: a classic arrow cursor (tip top left, notch, tail down
+    // right), in the middle of the screen, just in front of it.
+    const POINTER: [number, number][] = [
+      [97, 52], [590, 293], [405, 368], [575, 578], [478, 655], [318, 430], [195, 590],
+    ].map(([x, y]) => [(x - 340) * 0.0011, -(y - 350) * 0.0011 - 0.08]);
+
+    const shapes: Record<string, ShapeFn> = { cube, book, cards, joystick, bulb, browser };
     const pick = (name: string | undefined) => shapes[name ?? ""] ?? cube;
     // Flat shapes squash one axis of the base cube. Lines stacked along that
     // axis would crowd into a solid blob, so only every Nth one is drawn.
@@ -239,10 +273,13 @@
       // Joystick: ball and shaft are small, so every 3rd line in all
       // directions (axis -1); the flat base, just its outline.
       [joystick, [{ axis: -1, every: 3 }, { axis: -1, every: 3 }, { axis: 1, every: 12 }]],
+      // Browser: the title bar shows every 3rd line; the window, just its
+      // outline (a blank screen).
+      [browser, [{ axis: -1, every: 3 }, { axis: -1, every: 12 }]],
     ]);
     const thinFor = (v: Thin | Thin[], copy: number) => (Array.isArray(v) ? v[copy] : v);
     // How many grid copies each shape uses (one, unless listed here).
-    const copiesOf = (fn: ShapeFn) => (fn === cards || fn === joystick ? 3 : 1);
+    const copiesOf = (fn: ShapeFn) => (fn === cards || fn === joystick ? 3 : fn === browser ? 2 : 1);
     // Shapes whose back copies are drawn as outlines only.
     const outlineBehind = (fn: ShapeFn) => fn === cards;
 
@@ -252,6 +289,7 @@
     let toFn: ShapeFn = cube;
     let fromThin: Thin | Thin[];
     let fromCopies = 1;
+    let fromPointer = 0; // how much of the browser pointer the morph starts from
     let morphStart = -1e9;
     const progress = (now: number) => (reduce ? 1 : Math.min(1, (now - morphStart) / (MORPH * 1000)));
 
@@ -266,6 +304,7 @@
       const now = performance.now();
       // Start from whatever is on screen now, even mid-morph.
       const k = ease(progress(now));
+      fromPointer = fromPointer + ((toFn === browser ? 1 : 0) - fromPointer) * k;
       fromThin = k >= 0.5 ? thinAxis.get(toFn) : fromThin;
       fromCopies = k >= 1 ? copiesOf(toFn) : Math.max(fromCopies, copiesOf(toFn));
       fromFn = k >= 1 ? toFn : blend(fromFn, toFn, k);
@@ -416,6 +455,47 @@
           }
         });
       }
+
+      // 4. The browser's pointer, faded in and out with the morph.
+      const pointer = fromPointer + ((toFn === browser ? 1 : 0) - fromPointer) * e;
+      if (pointer > 0.01) drawPointer(t, pointer, scale, f, bg);
+    };
+
+    // A flat arrow with a little depth: the back outline, the edges joining
+    // it to the front, then the front, blacked out and outlined.
+    const drawPointer = (t: number, alpha: number, scale: number, f: number, bg: string) => {
+      const place = (z: number) =>
+        POINTER.map(([x, y]) => {
+          const q = rotX(browserPose([x, y, z], t, angle), 0.32);
+          const s = f / (f + q[2]);
+          return [size / 2 + q[0] * s * scale, size / 2 - q[1] * s * scale] as const;
+        });
+      const front = place(-0.12), back = place(-0.08);
+      const path = (pts: readonly (readonly [number, number])[]) => {
+        ctx.beginPath();
+        pts.forEach(([x, y], n) => (n ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        ctx.closePath();
+      };
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 1.1 * (size / 340);
+      ctx.strokeStyle = shade(0.55);
+      path(back);
+      ctx.stroke();
+      ctx.beginPath();
+      front.forEach(([x, y], n) => {
+        ctx.moveTo(x, y);
+        ctx.lineTo(back[n][0], back[n][1]);
+      });
+      ctx.stroke();
+      path(front);
+      ctx.fillStyle = bg;
+      ctx.fill();
+      ctx.lineWidth = 1.6 * (size / 340);
+      ctx.strokeStyle = shade(1);
+      ctx.stroke();
+      ctx.restore();
     };
 
     // ---- Loop -----------------------------------------------------------
