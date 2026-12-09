@@ -52,6 +52,43 @@ const { hero } = site;
     overflow: hidden;
     display: flex;
   }
+  /* Hero to Projects (WireObject.astro): the hero fades out while its
+     points fly to the first project card. */
+  :global(html.pt-out) .hero {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--pt-fade, 0.45s) ease;
+  }
+  /* Coming back up from Projects, a soft reverse: the glow gathers while
+     the points fly home, the stars follow, then the text rises in line by
+     line just before the last points land. The script hides these with
+     pt-hide-glow / pt-hide-text and lifts them in turn. Timings:
+     projectsTransition.glow and .textDelay in site.config.ts. */
+  .backdrop {
+    transition: opacity var(--pt-glow, 1.1s) ease;
+  }
+  .hero :global(.star) {
+    transition: opacity calc(var(--pt-glow, 1.1s) * 0.7) ease 0.4s;
+  }
+  /* filter + translate, so they don't fight the entrance animation. */
+  .center > :not(.wire-object),
+  .cta {
+    transition: filter 0.7s var(--ease), translate 0.7s var(--ease);
+  }
+  .center > .role { transition-delay: 0.1s; }
+  .center > .intro { transition-delay: 0.18s; }
+  .cta { transition-delay: 0.26s; }
+  :global(html.pt-hide-glow) .backdrop,
+  :global(html.pt-hide-glow) .hero :global(.star) {
+    opacity: 0;
+    transition: none;
+  }
+  :global(html.pt-hide-text) .center > :not(.wire-object),
+  :global(html.pt-hide-text) .cta {
+    filter: opacity(0);
+    translate: 0 8px;
+    transition: none;
+  }
 
   /* Grainy gradient behind the hero: blurred violet and lime blobs that
      wander and stretch like a lava lamp, film grain on top, faded out
@@ -128,7 +165,7 @@ const { hero } = site;
     content: "";
     position: absolute;
     inset: 0;
-    opacity: 0.22;
+    opacity: 0.15;
     mix-blend-mode: overlay;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
@@ -435,12 +472,13 @@ const { hero } = site;
     };
     cycle?.addEventListener("animationend", () => cycle.classList.remove("turn"));
 
-    // auto: picked by the idle shuffle, not a click. It jumps to a random
-    // other role and stays quiet for screen readers (no announcement).
+    // Always the next role in the list, wrapping round to the first.
+    // auto: picked by the idle timer, not a click, so it stays quiet for
+    // screen readers (no announcement).
     const next = (auto = false) => {
       if (roles.length < 2) return;
       surge();
-      index = auto ? (index + 1 + Math.floor(Math.random() * (roles.length - 1))) % roles.length : (index + 1) % roles.length;
+      index = (index + 1) % roles.length;
       const role = roles[index];
       scrambleTo(role.label);
       turnIcon();
@@ -452,17 +490,19 @@ const { hero } = site;
 
     // ---- Idle shuffle ----------------------------------------------
     // After AUTO seconds with no clicks, keys, scrolling or hovering on the
-    // role or the object, show a random other role. Paused while the hero
-    // is off screen or the tab is hidden.
+    // role or the object, show the next role in the list. Paused while the hero
+    // is off screen, the tab is hidden, or the points are away in the
+    // Projects transition.
     const AUTO = Number(button.dataset.auto) * 1000;
     const heroEl = document.querySelector<HTMLElement>(".hero");
     const objectEl = document.querySelector<HTMLElement>(".hero .wire-object");
     let idleTimer = 0;
     let inView = true;
     let hovering = false;
+    let away = false; // the Projects transition is running or showing
     function wait() {
       clearTimeout(idleTimer);
-      if (reduce || !AUTO || !inView || hovering || document.hidden) return;
+      if (reduce || !AUTO || !inView || hovering || away || document.hidden) return;
       idleTimer = window.setTimeout(() => next(true), AUTO);
     }
     for (const type of ["pointerdown", "keydown", "wheel", "touchmove"]) window.addEventListener(type, wait, { passive: true });
@@ -473,6 +513,10 @@ const { hero } = site;
     button.addEventListener("focus", () => { hovering = true; wait(); });
     button.addEventListener("blur", () => { hovering = false; wait(); });
     document.addEventListener("visibilitychange", wait);
+    window.addEventListener("pt:state", (e) => {
+      away = Boolean((e as CustomEvent<{ active: boolean }>).detail?.active);
+      wait();
+    });
     if (heroEl) new IntersectionObserver(([e]) => { inView = e.isIntersecting; wait(); }).observe(heroEl);
 
     button.addEventListener("click", () => next());

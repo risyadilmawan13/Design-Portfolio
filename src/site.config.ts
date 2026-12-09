@@ -31,7 +31,7 @@ export const site = {
     greeting: "Hi, I’m Risyad",
     rolePrefix: "I’m a",
     // Click the role (or the object above it) to see the next one; left
-    // alone, it shuffles to another (see autoShuffle).
+    // alone, it moves on to the next one in this order (see autoShuffle).
     // shape: what the object turns into for that role. Ready: "cube",
     // "book", "cards", "joystick", "bulb", "browser". Any other name shows
     // the cube for now.
@@ -55,13 +55,30 @@ export const site = {
     object: true, // the rotating wireframe object; false to hide
   },
 
+  // ---- Hero to Projects transition ----------------------------
+  // Scrolling down past the hero, the hero fades while the object keeps
+  // turning, its points pour down onto the outline of the first project
+  // card, then the cards fade in. Scrolling back up, the points fly back
+  // into the hero object. Times in seconds.
+  projectsTransition: {
+    enabled: true, // false: no particle flight, the cards are always shown
+    trigger: 0.15, // starts once you scroll this share of the screen height
+    fade: 0.45, // hero text and backdrop fade out; points start leaving part way in
+    assemble: 1.3, // points pour onto the card outline
+    reveal: 0.6, // cards fade in while the points fade out
+    back: 1.1, // scrolling back up: points fly back into the hero object
+    content: 0.9, // then the hero's text fades back in
+  },
+
   // ---- Projects -----------------------------------------------
-  // Shown as a grid of tall cards, two per row, in this order.
-  // thumbnail: one image in /public/images/, portrait 4:5 (1600 x 2000 px).
-  //   Keep the bottom third calm: the title sits on top of it.
+  // Shown as a stacked deck of large landscape cards, one per screen, in
+  // this order: scrolling lifts the front card away to show the next.
+  // thumbnail: an image or .mp4 in /public/images/, landscape about 16:9
+  //   (2400 x 1400 px), cropped to fill the card. Keep the top and bottom
+  //   calm: the year, number and title sit on top of them.
   //   Leave empty ("") to show a plain card until you add one.
-  // summary + result: revealed when someone hovers the card
-  //   (always shown on phones). Leave either empty ("") to hide it.
+  // summary + result: revealed under the title when someone hovers the
+  //   card (always shown on phones). Leave either empty ("") to hide it.
   // href: where the card links (the case study page, once we build it).
   projects: [
     {
@@ -138,7 +155,7 @@ export const site = {
   // Minimal black with a retro magenta accent. Font: Plus Jakarta Sans
   // (bundled with the site; see "Change fonts" in README.md).
   theme: {
-    background: "#000000", // page
+    background: "#0f0f0f", // page
     text: "#ffffff", // main text
     muted: "#a3a3a3", // secondary text
     border: "rgba(255, 255, 255, 0.16)", // thin lines

@@ -9,9 +9,16 @@
 // with an unknown shape shows the cube. The hero tells this object which
 // shape to show by sending a "role:change" event; clicking the object asks
 // the hero for the next role with a "role:next" event.
+//
+// Hero to Projects: the points are drawn on one full-screen layer, so they
+// can leave the hero. Scrolling down, the hero fades while the object keeps
+// turning, its points pour down onto the outline of the first project card
+// in wide curves, and the deck fades in. Scrolling
+// back up, they fly back into the current shape (site.projectsTransition).
+import { site } from "../site.config";
 ---
 
-<div class="wire-object" aria-hidden="true">
+<div class="wire-object" aria-hidden="true" data-pt={JSON.stringify(site.projectsTransition)}>
   <canvas></canvas>
 </div>
 
@@ -23,27 +30,38 @@
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
-  /* The canvas is larger than the box, so wide shapes (book, browser) and
-     the fly-in can spill past it without being cut off. */
+  /* One full-screen layer (moved to <body> by the script). In the hero the
+     points follow this box; during the transition they fly over the page. */
   canvas {
-    position: absolute;
-    inset: -40%;
-    width: 180%;
-    height: 180%;
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
     display: block;
     pointer-events: none;
+    z-index: 1;
+  }
+  :global(html.pt-fly) canvas {
+    z-index: 45;
   }
 </style>
 
 <script>
   import {
     AdditiveBlending,
+    NormalBlending,
     BufferAttribute,
     BufferGeometry,
     Color,
+    CustomBlending,
+    Mesh,
+    Object3D,
+    OneFactor,
     PerspectiveCamera,
+    PlaneGeometry,
     Points,
     Scene,
+    ReverseSubtractEquation,
     ShaderMaterial,
     WebGLRenderer,
   } from "three";
@@ -272,10 +290,40 @@
     };
 
     // ---- Three.js -------------------------------------------------
-    const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true });
+    // The canvas covers the screen. preserveDrawingBuffer lets the flight
+    // leave short trails: each frame fades the last one instead of clearing.
+    document.body.appendChild(canvas);
+    const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true, preserveDrawingBuffer: true });
+    renderer.autoClear = false;
     const scene = new Scene();
     const camera = new PerspectiveCamera(40, 1, 0.1, 100);
     camera.position.set(0, 0, 7);
+    const HALF = Math.tan((20 * Math.PI) / 180) * camera.position.z; // half the screen height, in world units at z = 0
+
+    // Trails: a full-screen quad that takes TRAIL off every pixel each
+    // frame (subtracting, so the trails fade all the way to nothing).
+    const TRAIL = 0.3;
+    const fadeScene = new Scene();
+    fadeScene.add(
+      new Mesh(
+        new PlaneGeometry(2, 2),
+        new ShaderMaterial({
+          transparent: true,
+          depthTest: false,
+          depthWrite: false,
+          blending: CustomBlending,
+          blendEquation: ReverseSubtractEquation,
+          blendSrc: OneFactor,
+          blendDst: OneFactor,
+          blendEquationAlpha: ReverseSubtractEquation,
+          blendSrcAlpha: OneFactor,
+          blendDstAlpha: OneFactor,
+          vertexShader: `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+          fragmentShader: `void main() { gl_FragColor = vec4(${TRAIL.toFixed(2)}); }`,
+        }),
+      ),
+    );
+    fadeScene.children[0].frustumCulled = false;
 
     // Start as a loose ball of points; it gathers into the first shape.
     const ball = new Float32Array(N * 3);
@@ -295,7 +343,13 @@
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
-      uniforms: { uTime: { value: 0 }, uSize: { value: 1 }, uColor: { value: new Color(accent) }, uBurst: { value: 0 } },
+      uniforms: {
+        uTime: { value: 0 },
+        uSize: { value: 1 },
+        uColor: { value: new Color(accent) },
+        uBurst: { value: 0 },
+        uAlpha: { value: 1 },
+      },
       vertexShader: `
         attribute float seed;
         uniform float uTime, uSize, uBurst;
@@ -306,28 +360,46 @@
           p += w * vec3(sin(uTime * 1.3 + seed * 40.0), cos(uTime * 1.1 + seed * 31.0), sin(uTime * 0.9 + seed * 23.0));
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = uSize * (1.4 + 1.8 * seed) * (7.0 / -mv.z);
+          gl_PointSize = uSize * (1.4 + 1.6 * seed) * (7.0 / -mv.z);
           vDepth = -mv.z;
         }`,
       fragmentShader: `
         uniform vec3 uColor;
+        uniform float uAlpha;
         varying float vDepth;
         void main() {
           float a = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5));
           float fade = clamp(1.4 - (vDepth - 5.5) * 0.35, 0.35, 1.0);
-          gl_FragColor = vec4(uColor, a * 0.7 * fade);
+          gl_FragColor = vec4(uColor, a * 0.7 * fade * uAlpha);
         }`,
     });
     const points = new Points(geo, mat);
-    points.scale.setScalar(SIZE);
+    points.frustumCulled = false; // its points can be anywhere on screen
     scene.add(points);
+    // Where the hero object sits (position, turn, size). In the hero the
+    // points use it; in flight they are placed in screen space instead.
+    const pose = new Object3D();
 
+    let box = 0; // the object's box, CSS px
+    let vw = 0, vh = 0;
+    let unit = 1; // world units per CSS px at z = 0
     const resize = () => {
-      const size = canvas.clientWidth;
+      vw = window.innerWidth;
+      vh = window.innerHeight;
+      box = wrap.clientWidth;
+      unit = (2 * HALF) / vh;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(size, size, false);
-      // Point size follows the canvas, so phones and desktops look alike.
-      mat.uniforms.uSize.value = renderer.getPixelRatio() * (size / 600);
+      renderer.setSize(vw, vh, false);
+      camera.aspect = vw / vh;
+      camera.updateProjectionMatrix();
+      // Point size follows the object's box, so phones and desktops look alike.
+      mat.uniforms.uSize.value = renderer.getPixelRatio() * ((1.8 * box) / 600);
+    };
+    // A point on the screen (CSS px) to world space.
+    const toWorld = (x: number, y: number, out: Float32Array, j: number) => {
+      out[j] = (x - vw / 2) * unit;
+      out[j + 1] = -(y - vh / 2) * unit;
+      out[j + 2] = 0;
     };
 
     // ---- Motion ---------------------------------------------------
@@ -336,59 +408,285 @@
     let burst = 0; // 1 right after a change, fading to 0
     let spin = 0.6, sway = 0, tilt = 0;
     let last = performance.now();
+    let lastSpot = { x: 0, y: 0 }; // where the object was last drawn
+    let anchor: { x: number; y: number } | null = null; // frozen spot once the transition starts
 
-    const draw = (now: number) => {
-      const t = now / 1000;
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      const pos = geo.attributes.position.array as Float32Array;
-      // Each point eases to its spot at its own speed, so the change ripples.
-      for (let i = 0; i < N; i++) {
-        const k = reduce ? 1 : Math.min(1, dt * (2.2 + 3.5 * seeds[i]));
-        const j = i * 3;
-        pos[j] += (target[j] - pos[j]) * k;
-        pos[j + 1] += (target[j + 1] - pos[j + 1]) * k;
-        pos[j + 2] += (target[j + 2] - pos[j + 2]) * k;
-      }
-      geo.attributes.position.needsUpdate = true;
-      burst = reduce ? 0 : Math.max(0, burst - dt * 0.9);
-      // Spinning shapes turn round; flat ones sway and ease round to face
-      // the front. A change adds a quick twirl.
+    // The hero object's pose this frame: centred on its box (or the frozen
+    // spot), turning, tilting and floating.
+    const placePose = (t: number, dt: number) => {
       if (!reduce) {
         spin += dt * ((shape.spin ? SPIN : 0) + 2.5 * burst);
         if (!shape.spin) spin += (Math.round(spin / TAU) * TAU - spin) * Math.min(1, dt * 2.5);
         sway = shape.spin ? sway * 0.95 : 0.45 * Math.sin(t * 0.6);
       }
       tilt += ((shape.tilt ?? 0) - tilt) * (reduce ? 1 : Math.min(1, dt * 2));
-      points.rotation.set(0.25 + tilt + (reduce ? 0 : 0.06 * Math.sin(t * 0.5)), spin + sway, 0);
-      // Float gently.
-      points.position.y = reduce ? 0 : 0.05 * Math.sin(t * 1.2);
+      pose.rotation.set(0.25 + tilt + (reduce ? 0 : 0.06 * Math.sin(t * 0.5)), spin + sway, 0);
+      const r = wrap.getBoundingClientRect();
+      const cx = anchor ? anchor.x : r.left + r.width / 2;
+      const cy = anchor ? anchor.y : r.top + r.height / 2;
+      if (!anchor) lastSpot = { x: cx, y: cy };
+      pose.position.set((cx - vw / 2) * unit, -(cy - vh / 2) * unit + (reduce ? 0 : 0.05 * Math.sin(t * 1.2)), 0);
+      // Same size on screen as the old 1.8x-box canvas showed it.
+      pose.scale.setScalar(SIZE * ((1.8 * box) / vh));
+      pose.updateMatrixWorld();
+    };
+    const usePose = () => {
+      points.position.copy(pose.position);
+      points.rotation.copy(pose.rotation);
+      points.scale.copy(pose.scale);
+    };
+    // Hero shape points (local) through the pose, into world space.
+    const heroWorld = (local: Float32Array, out: Float32Array) => {
+      const m = pose.matrixWorld.elements;
+      for (let j = 0; j < N * 3; j += 3) {
+        const x = local[j], y = local[j + 1], z = local[j + 2];
+        out[j] = m[0] * x + m[4] * y + m[8] * z + m[12];
+        out[j + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+        out[j + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+      }
+    };
+
+    // ---- Card outline target -----------------------------------------
+    // Points spread evenly round a rounded rectangle (the first project
+    // card, from its live position and corner radius). Point i sits at
+    // share (i + 0.5) / N of the way round.
+    const card = () => document.querySelector<HTMLElement>("#projects .card");
+    const outline = (out: Float32Array) => {
+      const el = card();
+      if (!el) return;
+      const { left: X, top: Y, width: w, height: h } = el.getBoundingClientRect();
+      const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2);
+      const sw = w - 2 * r, sh = h - 2 * r, arc = (Math.PI * r) / 2;
+      const L = 2 * sw + 2 * sh + 4 * arc;
+      const corner = (cx: number, cy: number, a0: number, q: number): [number, number] => {
+        const a = a0 + (r ? q / r : 0);
+        return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+      };
+      for (let i = 0; i < N; i++) {
+        let d = ((i + 0.5) / N) * L;
+        let x = X + r, y = Y;
+        if (d < sw) [x, y] = [X + r + d, Y];
+        else if ((d -= sw) < arc) [x, y] = corner(X + w - r, Y + r, -Math.PI / 2, d);
+        else if ((d -= arc) < sh) [x, y] = [X + w, Y + r + d];
+        else if ((d -= sh) < arc) [x, y] = corner(X + w - r, Y + h - r, 0, d);
+        else if ((d -= arc) < sw) [x, y] = [X + w - r - d, Y + h];
+        else if ((d -= sw) < arc) [x, y] = corner(X + r, Y + h - r, Math.PI / 2, d);
+        else if ((d -= arc) < sh) [x, y] = [X, Y + h - r - d];
+        else [x, y] = corner(X + r, Y + r, Math.PI, d - sh);
+        toWorld(x, y, out, i * 3);
+      }
+    };
+
+    // ---- Hero to Projects transition ---------------------------------
+    // Like the reference demo: the hero fades while the object keeps
+    // turning, its points peel off and pour down onto the first card's
+    // outline in wide curves, then the deck fades in as the points fade
+    // out. Back up: the points arc up into the hero shape.
+    // Smoother than the demo: each point leaves from its live spot on the
+    // still-turning object, eases with no jolt at either end, and the
+    // steps overlap instead of waiting for each other.
+    // mode: hero (normal), fly (pouring onto the card), reveal (deck fades
+    // in, points fade out), deck (points hidden), back (flying home).
+    type Mode = "hero" | "fly" | "reveal" | "deck" | "back";
+    const PT = JSON.parse(wrap.dataset.pt || "{}") as {
+      enabled: boolean; trigger: number; fade: number; assemble: number; reveal: number; back: number; glow: number; textDelay: number;
+    };
+    const ON = Boolean(PT.enabled) && Boolean(card());
+    const root = document.documentElement;
+    if (ON) {
+      root.classList.add("pt-on");
+      root.style.setProperty("--pt-fade", `${PT.fade}s`);
+      root.style.setProperty("--pt-reveal", `${PT.reveal}s`);
+      root.style.setProperty("--pt-glow", `${PT.glow ?? 1.1}s`);
+    }
+    const LEAD = 0.6; // points start leaving this far into the hero fade (share of fade)
+    const STAGGER = 0.4; // spread of departures, seconds (0.3 on the way back)
+    const SWING = 0.5; // sideways sweep of each curve, share of the screen width
+    const ARC = 0.1; // how far the curves dip down (or rise on the way back), share of the screen height
+
+    let mode: Mode = "hero";
+    let modeStart = 0;
+    let flightStart = 0;
+    let live = false; // to the card from the hero: points leave from the turning object
+    const local0 = new Float32Array(N * 3); // the hero shape when the flight began
+    const from = new Float32Array(N * 3); // where each point starts its flight
+    const dest = new Float32Array(N * 3); // where it is going (recomputed each frame)
+    const now3 = new Float32Array(N * 3); // where it is now, in world space
+    const delay = new Float32Array(N);
+    const dur = new Float32Array(N);
+    const side = new Float32Array(N);
+    const order = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      side[i] = Math.random() - 0.5;
+      order[i] = 0.7 * Math.random() + 0.3 * (i / N); // mostly random, a little in outline order so streams form
+    }
+    // Smootherstep: starts and stops with zero speed and acceleration.
+    const smooth = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
+    const going = () => window.scrollY > vh * PT.trigger;
+    let textTimer = 0;
+
+    const setMode = (m: Mode, t: number) => {
+      mode = m;
+      modeStart = t;
+      const active = m !== "hero";
+      root.classList.toggle("pt-fly", active && m !== "deck");
+      canvas.style.visibility = m === "deck" ? "hidden" : "";
+      window.dispatchEvent(new CustomEvent("pt:state", { detail: { active } }));
+    };
+    // Per-point departure and flight length; every point lands by lead + total.
+    const plan = (t: number, lead: number, stagger: number, total: number) => {
+      const span = Math.max(0.2, total - stagger);
+      for (let i = 0; i < N; i++) {
+        delay[i] = lead + stagger * order[i];
+        dur[i] = span * (0.85 + 0.15 * Math.random());
+      }
+      flightStart = t;
+    };
+
+    // Scrolled past the trigger (or back above it).
+    const check = (t: number) => {
+      if (!ON) return;
+      const go = going();
+      if (go && (mode === "hero" || mode === "back")) {
+        root.classList.add("pt-out");
+        clearTimeout(textTimer);
+        root.classList.remove("pt-hide-glow", "pt-hide-text");
+        if (reduce) {
+          root.classList.add("pt-deck");
+          setMode("deck", t);
+        } else if (mode === "hero") {
+          anchor = { ...lastSpot }; // where it was on screen, even after a jump down the page
+          local0.set(geo.attributes.position.array as Float32Array);
+          live = true;
+          plan(t, LEAD * PT.fade, STAGGER, PT.assemble);
+          setMode("fly", t);
+        } else {
+          from.set(now3);
+          live = false;
+          plan(t, 0, STAGGER, PT.assemble);
+          setMode("fly", t);
+        }
+        start();
+      } else if (!go && mode !== "hero" && mode !== "back") {
+        // Back up: deck away and hero back at once, points fly home.
+        root.classList.remove("pt-out", "pt-deck");
+        anchor = null;
+        if (reduce) {
+          setMode("hero", t);
+        } else {
+          if (mode === "deck") outline(now3);
+          // Soft reverse: hide glow, stars and text, then bring them back in turn.
+          root.classList.add("pt-hide-glow", "pt-hide-text");
+          requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("pt-hide-glow")));
+          clearTimeout(textTimer);
+          textTimer = window.setTimeout(() => root.classList.remove("pt-hide-text"), (PT.textDelay ?? 0.8) * 1000);
+          from.set(now3);
+          live = false;
+          plan(t, 0, 0.3, PT.back);
+          setMode("back", t);
+        }
+        start();
+      }
+    };
+
+    // ---- Drawing --------------------------------------------------
+    const draw = (time: number) => {
+      const t = time / 1000;
+      const dt = Math.min(0.05, (time - last) / 1000);
+      last = time;
+      check(t);
+      if (mode === "deck") return;
+      placePose(t, dt);
+      const pos = geo.attributes.position.array as Float32Array;
+
+      if (mode === "hero") {
+        // Each point eases to its spot at its own speed, so a change ripples.
+        for (let i = 0; i < N; i++) {
+          const k = reduce ? 1 : Math.min(1, dt * (2.2 + 3.5 * seeds[i]));
+          const j = i * 3;
+          pos[j] += (target[j] - pos[j]) * k;
+          pos[j + 1] += (target[j + 1] - pos[j + 1]) * k;
+          pos[j + 2] += (target[j + 2] - pos[j + 2]) * k;
+        }
+        usePose();
+        burst = reduce ? 0 : Math.max(0, burst - dt * 0.9);
+        mat.uniforms.uAlpha.value = 1;
+        heroWorld(pos, now3);
+      } else {
+        // In flight: points are placed in world space directly.
+        points.position.set(0, 0, 0);
+        points.rotation.set(0, 0, 0);
+        points.scale.setScalar(1);
+        burst = 0;
+        if (live) heroWorld(local0, from); // points still waiting keep turning with the object
+        if (mode === "back") heroWorld(target, dest);
+        else outline(dest);
+        const fe = t - flightStart;
+        const arc = (mode === "back" ? -ARC : ARC) * vh * unit;
+        const swing = SWING * vw * unit;
+        for (let i = 0; i < N; i++) {
+          const j = i * 3;
+          const e = smooth(Math.min(1, Math.max(0, (fe - delay[i]) / dur[i])));
+          const u = 1 - e;
+          const ax = from[j], ay = from[j + 1], az = from[j + 2];
+          const bx = dest[j], by = dest[j + 1], bz = dest[j + 2];
+          const cx = (ax + bx) / 2 + side[i] * swing;
+          const cy = (ay + by) / 2 - arc;
+          now3[j] = u * u * ax + 2 * u * e * cx + e * e * bx;
+          now3[j + 1] = u * u * ay + 2 * u * e * cy + e * e * by;
+          now3[j + 2] = u * az + e * bz;
+        }
+        pos.set(now3);
+        const el = t - modeStart;
+        mat.uniforms.uAlpha.value = mode === "reveal" ? 1 - smooth(Math.min(1, el / PT.reveal)) : 1;
+        // The deck starts fading in as the last points land.
+        if (mode === "fly" && fe >= LEAD * (live ? PT.fade : 0) + PT.assemble * 0.85) {
+          root.classList.add("pt-deck");
+          setMode("reveal", t);
+        } else if (mode === "reveal" && el >= PT.reveal) {
+          setMode("deck", t);
+        } else if (mode === "back" && fe >= PT.back) {
+          pos.set(target);
+          setMode("hero", t);
+          usePose(); // straight back into the hero object, no in-between frame
+        }
+      }
+      geo.attributes.position.needsUpdate = true;
       mat.uniforms.uBurst.value = burst;
       mat.uniforms.uTime.value = t;
-      renderer.render(scene, camera);
+
+      // Trails while flying; a clean frame otherwise.
+      if (mode === "fly" || mode === "back" || mode === "reveal") renderer.render(fadeScene, camera);
+      else renderer.clear();
+      if (mode !== "deck") renderer.render(scene, camera);
+      else renderer.clear();
     };
 
     const morphTo = (name: string | undefined) => {
       const key = name && SHAPES[name] ? name : "cube";
       shape = SHAPES[key];
       target = pointsFor(key);
+      if (mode !== "hero") return; // the new shape is where the points go back to
       burst = 1;
       if (reduce) draw(performance.now());
     };
 
     // ---- Loop -----------------------------------------------------------
+    // Runs while the hero object is on screen, and for the whole flight.
     let raf = 0;
     let visible = true;
-    const loop = (now: number) => {
-      draw(now);
-      raf = requestAnimationFrame(loop);
+    const needed = () => !document.hidden && (mode === "hero" ? visible && !reduce : mode !== "deck");
+    const loop = (time: number) => {
+      raf = 0;
+      draw(time);
+      if (needed()) raf = requestAnimationFrame(loop);
     };
-    const start = () => {
-      if (!raf && visible && !document.hidden && !reduce) {
+    function start() {
+      if (!raf && needed()) {
         last = performance.now();
         raf = requestAnimationFrame(loop);
       }
-    };
+    }
     const stop = () => {
       cancelAnimationFrame(raf);
       raf = 0;
@@ -396,14 +694,54 @@
 
     resize();
     if (reduce) (geo.attributes.position.array as Float32Array).set(target);
-    draw(performance.now()); // first frame, also the still frame under reduced motion
+    // Loaded part way down the page: show the deck straight away.
+    if (ON && going()) {
+      root.classList.add("pt-out", "pt-deck");
+      setMode("deck", performance.now() / 1000);
+      renderer.clear();
+    } else {
+      draw(performance.now()); // first frame, also the still frame under reduced motion
+    }
     window.addEventListener("resize", () => {
       resize();
       draw(performance.now());
     });
+    window.addEventListener("scroll", () => {
+      check(performance.now() / 1000);
+      if (reduce && mode === "hero") draw(performance.now()); // keep the still object in place
+    }, { passive: true });
+
+    // Small screens have no scroll snapping (global.css), so a scroll that
+    // stops between the hero and Projects would leave the faded-out hero as
+    // an empty screen. Once the scroll settles there, glide on to the deck
+    // (or back up to the hero if you were scrolling up).
+    if (ON) {
+      const snaps = matchMedia("(min-width: 900px) and (min-height: 640px)");
+      const section = document.getElementById("projects");
+      let lastY = window.scrollY, up = false, touching = false, settle = 0;
+      const tidy = () => {
+        if (snaps.matches || touching || !section || !going()) return;
+        const y = window.scrollY, top = section.offsetTop;
+        if (y >= top - 2) return;
+        window.scrollTo({ top: up ? 0 : top, behavior: reduce ? "auto" : "smooth" });
+      };
+      window.addEventListener("scroll", () => {
+        const y = window.scrollY;
+        if (y !== lastY) up = y < lastY;
+        lastY = y;
+        clearTimeout(settle);
+        settle = window.setTimeout(tidy, 140);
+      }, { passive: true });
+      window.addEventListener("touchstart", () => { touching = true; clearTimeout(settle); }, { passive: true });
+      window.addEventListener("touchend", () => { touching = false; clearTimeout(settle); settle = window.setTimeout(tidy, 140); }, { passive: true });
+    }
     new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
-      visible ? start() : stop();
+      if (visible) start();
+      else if (mode === "hero") {
+        stop();
+        renderer.clear(); // don't leave the object's last frame on screen
+      }
     }).observe(wrap);
     document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
 
