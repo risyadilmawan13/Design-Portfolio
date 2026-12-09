@@ -226,13 +226,16 @@ const { hero } = site;
   .type:hover .cycle {
     transform: rotate(180deg);
   }
-  /* Gentle nudge until the first click, so people notice it's clickable. */
-  .type:not(.used) .cycle {
-    animation: hint 2.4s var(--ease) infinite 2s;
+  /* One full turn each time the role changes (click or idle shuffle), so
+     the icon moves in step with the role. */
+  .cycle.turn {
+    animation: turn 0.7s var(--ease);
   }
-  @keyframes hint {
-    0%, 70%, 100% { transform: rotate(0); }
-    85% { transform: rotate(200deg); }
+  /* Uses the separate "rotate" property, so it adds to the hover's half
+     turn (transform) instead of resetting it: no jump on click. */
+  @keyframes turn {
+    from { rotate: 0deg; }
+    to { rotate: 360deg; }
   }
   /* Blinking text cursor. */
   .caret {
@@ -423,15 +426,24 @@ const { hero } = site;
       surgeFrame = requestAnimationFrame(step);
     };
 
+    const cycle = button.querySelector<SVGElement>(".cycle");
+    const turnIcon = () => {
+      if (reduce || !cycle) return;
+      cycle.classList.remove("turn");
+      void cycle.getBoundingClientRect(); // restart the animation
+      cycle.classList.add("turn");
+    };
+    cycle?.addEventListener("animationend", () => cycle.classList.remove("turn"));
+
     // auto: picked by the idle shuffle, not a click. It jumps to a random
     // other role and stays quiet for screen readers (no announcement).
     const next = (auto = false) => {
       if (roles.length < 2) return;
-      if (!auto) button.classList.add("used");
       surge();
       index = auto ? (index + 1 + Math.floor(Math.random() * (roles.length - 1))) % roles.length : (index + 1) % roles.length;
       const role = roles[index];
       scrambleTo(role.label);
+      turnIcon();
       if (auto) button.setAttribute("aria-label", `${role.label}. Show next role`);
       else announce(role);
       window.dispatchEvent(new CustomEvent("role:change", { detail: { shape: role.shape } }));
