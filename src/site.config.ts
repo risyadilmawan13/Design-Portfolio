@@ -30,7 +30,8 @@ export const site = {
   hero: {
     greeting: "Hi, I’m Risyad",
     rolePrefix: "I’m a",
-    // Click the role (or the object above it) to see the next one.
+    // Click the role (or the object above it) to see the next one; left
+    // alone, it shuffles to another (see autoShuffle).
     // shape: what the object turns into for that role. Ready: "cube",
     // "book", "cards", "joystick", "bulb", "browser". Any other name shows
     // the cube for now.
@@ -42,6 +43,9 @@ export const site = {
       { label: "Game-Maker", shape: "joystick" },
       { label: "Holistic Thinker", shape: "bulb" },
     ],
+    // Seconds of no interaction before the hero shows a random other role
+    // on its own. 0 turns it off. Always off for reduced motion.
+    autoShuffle: 3,
     // Each item is one line.
     intro: [
       "8+ years of shipping fintech and e-commerce products.",
@@ -138,10 +142,10 @@ export const site = {
     text: "#ffffff", // main text
     muted: "#a3a3a3", // secondary text
     border: "rgba(255, 255, 255, 0.16)", // thin lines
-    accent: "#a5ff1e", // green: wireframe cube, stars, braces, results
+    accent: "#1effb8", // green: wireframe cube, stars, braces, results
     // Soft grainy glow behind the hero. Kept faint so text stays readable.
-    glowA: "#a5ff1e", // violet
-    glowB: "#998CEB", // lime
+    glowA: "#1effb8", 
+    glowB: "#97d9ff", 
   },
 };
 

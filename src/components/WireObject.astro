@@ -1,13 +1,14 @@
 ---
-// Wireframe object that changes shape with the role shown in the hero.
-// Every shape is drawn from the same gridded cube (six faces of grid
-// lines), bent into a different form, so any shape can morph smoothly
-// into any other. Drawn in 3D on a <canvas>. No library needed.
+// The hero object: a cloud of glowing points (Three.js) that gathers into
+// a different shape for each role. Each shape is a set of lines (edges,
+// a few grid lines); the points are spread evenly along those lines, so
+// the shape reads as a clean wireframe made of light. On a role change
+// every point flies to its spot in the new shape.
 //
-// Shapes: "cube", "book", "cards", "joystick", "bulb", "browser". A role with an unknown shape shows
-// the cube. The hero tells this object which shape to show by sending a
-// "role:change" event; clicking the object asks the hero for the next
-// role with a "role:next" event.
+// Shapes: "cube", "book", "cards", "joystick", "bulb", "browser". A role
+// with an unknown shape shows the cube. The hero tells this object which
+// shape to show by sending a "role:change" event; clicking the object asks
+// the hero for the next role with a "role:next" event.
 ---
 
 <div class="wire-object" aria-hidden="true">
@@ -16,486 +17,363 @@
 
 <style>
   .wire-object {
+    position: relative;
     width: clamp(220px, 26vw, 340px);
     aspect-ratio: 1;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
+  /* The canvas is larger than the box, so wide shapes (book, browser) and
+     the fly-in can spill past it without being cut off. */
   canvas {
-    width: 100%;
-    height: 100%;
+    position: absolute;
+    inset: -40%;
+    width: 180%;
+    height: 180%;
     display: block;
+    pointer-events: none;
   }
 </style>
 
 <script>
-  type V = [number, number, number];
-  // copy: which copy of the grid (0, 1, 2). Most shapes use one copy; the
-  // stack of cards uses three, one per card.
-  type ShapeFn = (p: V, t: number, spin: number, copy: number) => V;
+  import {
+    AdditiveBlending,
+    BufferAttribute,
+    BufferGeometry,
+    Color,
+    PerspectiveCamera,
+    Points,
+    Scene,
+    ShaderMaterial,
+    WebGLRenderer,
+  } from "three";
+
+  type P = [number, number, number];
+  type Shape = { lines: () => P[][]; spin: boolean; tilt?: number };
 
   const wrap = document.querySelector<HTMLDivElement>(".wire-object");
   const canvas = wrap?.querySelector("canvas");
-  const ctx = canvas?.getContext("2d");
 
-  if (wrap && canvas && ctx) {
+  if (wrap && canvas) {
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#00ff99";
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     // ---- Settings -------------------------------------------------
-    const SIZE = 0.15; // how big the object is inside its box
-    const SPIN = 0.35; // turning speed, radians per second
-    const MORPH = 1.1; // seconds a shape change takes
-    const GRID = 12; // grid lines per face edge
-    const RES = 36; // points along each line (a multiple of GRID)
-    const COPIES = 3; // most grid copies any shape uses
+    const N = 9000; // points
+    const SPIN = 0.3; // turning speed, radians per second
+    const SIZE = 0.85; // how big the shapes are
+    const TAU = Math.PI * 2;
 
-    // Shades of the accent: parts turned away are drawn darker.
-    const hex = accent.replace("#", "");
-    const rgb = [0, 2, 4].map((n) => parseInt(hex.length === 3 ? hex[n / 2].repeat(2) : hex.slice(n, n + 2), 16));
-    const shade = (k: number) => `rgb(${rgb.map((c) => Math.round(c * k)).join(",")})`;
-
-    // The six faces of the base cube: normal, and two directions across.
-    const faces: { n: V; u: V; v: V }[] = [
-      { n: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1] },
-      { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0] },
-      { n: [0, 1, 0], u: [0, 0, 1], v: [1, 0, 0] },
-      { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },
-      { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
-      { n: [0, 0, -1], u: [0, 1, 0], v: [1, 0, 0] },
-    ];
-
-    // ---- Small helpers ----------------------------------------------
-    const rotX = (p: V, a: number): V => {
-      const c = Math.cos(a), s = Math.sin(a);
-      return [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c];
-    };
-    const rotY = (p: V, a: number): V => {
-      const c = Math.cos(a), s = Math.sin(a);
-      return [p[0] * c - p[2] * s, p[1], p[0] * s + p[2] * c];
-    };
-    const rotZ = (p: V, a: number): V => {
-      const c = Math.cos(a), s = Math.sin(a);
-      return [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]];
-    };
-    const rodrigues = (p: V, k: V, a: number): V => {
-      const c = Math.cos(a), s = Math.sin(a);
-      const dot = k[0] * p[0] + k[1] * p[1] + k[2] * p[2];
-      const cross: V = [k[1] * p[2] - k[2] * p[1], k[2] * p[0] - k[0] * p[2], k[0] * p[1] - k[1] * p[0]];
-      return [0, 1, 2].map((i) => p[i] * c + cross[i] * s + k[i] * dot * (1 - c)) as V;
-    };
-    const smooth = (e0: number, e1: number, x: number) => {
-      const k = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
-      return k * k * (3 - 2 * k);
-    };
-    const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-
-    // ---- Shapes -----------------------------------------------------
-    // Each shape takes a point on the base cube (each axis -1..1) and
-    // returns where that point sits on the shape. Each shape turns itself
-    // with `spin`, in the way that reads best for it.
-
-    // Product Designer: the cube, its faces rippling, standing on a corner.
-    const cornerAxis: V = [-1 / Math.SQRT2, 0, 1 / Math.SQRT2];
-    const cornerAngle = Math.acos(1 / Math.sqrt(3));
-    const cube: ShapeFn = (p, t, spin) => {
-      // Which face is this point on? The axis at ±1.
-      const ax = Math.abs(p[0]) > 0.999 ? 0 : Math.abs(p[1]) > 0.999 ? 1 : 2;
-      const [i, j] = ax === 0 ? [1, 2] : ax === 1 ? [0, 2] : [0, 1];
-      const u = p[i], v = p[j], side = p[ax];
-      const ripple =
-        0.09 * Math.sin(3.1 * u + t * 1.1 + ax * 2 * side) * Math.cos(2.6 * v - t * 0.8 + ax) +
-        0.05 * Math.sin(5.3 * (u + v) - t * 1.4 + ax * 3);
-      const edge = (1 - u * u) * (1 - v * v); // corners and edges stay put
-      const q: V = [...p] as V;
-      q[ax] = side * (1 + ripple * (0.35 + 0.65 * edge));
-      q[i] = u + 0.04 * Math.sin(2.2 * v + t * 0.9) * (1 - u * u);
-      q[j] = v + 0.04 * Math.cos(2.4 * u - t * 0.7) * (1 - v * v);
-      // Stand on a corner, then turn around the vertical.
-      return rotY(rodrigues(q, cornerAxis, cornerAngle), spin);
-    };
-
-    // Storyteller: an open book, pages fanning up from the spine, the top
-    // page gently lifting as if about to turn.
-    const book: ShapeFn = (p, t, spin) => {
-      const x = p[0], layer = (p[1] + 1) / 2, z = p[2]; // layer: 0 = cover, 1 = top page
-      const s = Math.abs(x); // 0 at the spine, 1 at the outer edge
-      const side = Math.sign(x) || 1;
-      // Page profile: rises from the spine, then flattens towards the edge.
-      const rise = Math.sin(Math.min(1, s * 1.25) * Math.PI * 0.5);
-      const lift = 0.42 * rise * (1 - 0.3 * s);
-      // The page block is thin at the spine and thicker towards the edge.
-      const thick = 0.14 * smooth(0, 0.4, s);
-      // The top pages on the right flutter, as if about to turn.
-      const flutter = side > 0 ? 0.12 * layer * layer * s * (0.5 + 0.5 * Math.sin(t * 1.6)) : 0;
-      const y = -0.2 + lift * (0.8 + 0.2 * layer) - thick * (1 - layer) + flutter;
-      const out: V = [side * (0.03 + s * 1.45), y, z * 1.05];
-      // Sway gently (a full turn would show it edge-on), then lie it down,
-      // tilted well towards the viewer.
-      return rotX(rotY(out, 0.45 * Math.sin(spin * 0.8)), -0.95);
-    };
-
-    // Product Builder: a stack of three rounded cards, fanned out behind
-    // each other, the front one with its top-right corner cut. The stack
-    // breathes and leans back now and then, like the reference.
-    const cards: ShapeFn = (p, t, spin, copy) => {
-      // The card's face comes from the base cube's x and z; y is thickness.
-      let x = p[0], y = p[2];
-      // Round the corners: push the square out onto a rounded square.
-      const n = 10;
-      const inf = Math.max(Math.abs(x), Math.abs(y));
-      const rn = Math.pow(Math.pow(Math.abs(x), n) + Math.pow(Math.abs(y), n), 1 / n) || 1;
-      x *= inf / rn;
-      y *= inf / rn;
-      
-      // Stack the cards vertically: lying flat, one above the other.
-      const breathe = 0.5 + 0.5 * Math.sin(t * 0.9);
-      const gap = 0.35 + 0.1 * breathe; // space between cards
-      const out: V = [
-        x * 0.9 + copy * 0.05,                 // left/right shift per card
-        p[1] * 0.05 + (1 - copy) * gap,        // height: card 0 on top
-        y * 0.9 - copy * 0.05,                 // front/back shift per card
+    // ---- Line helpers ---------------------------------------------
+    // A straight line, a curve through f(t) for t in 0..1, and a circle.
+    const seg = (a: P, b: P): P[] => [a, b];
+    const curve = (f: (t: number) => P, steps = 40): P[] => Array.from({ length: steps + 1 }, (_, k) => f(k / steps));
+    const ring = (c: P, r: number, axis: "x" | "y" | "z", steps = 48): P[] =>
+      curve((t) => {
+        const a = Math.cos(t * TAU) * r, b = Math.sin(t * TAU) * r;
+        return axis === "y" ? [c[0] + a, c[1], c[2] + b] : axis === "x" ? [c[0], c[1] + a, c[2] + b] : [c[0] + a, c[1] + b, c[2]];
+      }, steps);
+    // A rounded rectangle in the x-y plane at depth z.
+    const roundRect = (cx: number, cy: number, w: number, h: number, r: number, z: number): P[] => {
+      const pts: P[] = [];
+      const corners: [number, number, number][] = [
+        [cx + w - r, cy + h - r, 0], [cx - w + r, cy + h - r, 0.25], [cx - w + r, cy - h + r, 0.5], [cx + w - r, cy - h + r, 0.75],
       ];
-      // Sway, and tilt towards the viewer so the top card's face shows.
-      return rotX(rotY(out, 0.5 * Math.sin(spin * 0.8)), -0.75);
+      for (const [x, y, a0] of corners)
+        for (let k = 0; k <= 8; k++) {
+          const a = (a0 + k / 32) * TAU;
+          pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r, z]);
+        }
+      pts.push(pts[0]);
+      return pts;
+    };
+    // A sphere drawn as latitude and longitude rings.
+    const globe = (c: P, r: number, lat: number, lon: number, from = -1, to = 1): P[][] => {
+      const out: P[][] = [];
+      for (let i = 1; i < lat; i++) {
+        const y = -1 + (2 * i) / lat;
+        if (y < from || y > to) continue;
+        out.push(ring([c[0], c[1] + y * r, c[2]], Math.sqrt(1 - y * y) * r, "y"));
+      }
+      for (let i = 0; i < lon; i++) {
+        const a = (i / lon) * Math.PI;
+        out.push(curve((t) => {
+          const y = from + (to - from) * t, rr = Math.sqrt(Math.max(0, 1 - y * y)) * r;
+          return [c[0] + Math.cos(a) * rr, c[1] + y * r, c[2] + Math.sin(a) * rr];
+        }));
+        out.push(curve((t) => {
+          const y = from + (to - from) * t, rr = Math.sqrt(Math.max(0, 1 - y * y)) * r;
+          return [c[0] - Math.cos(a) * rr, c[1] + y * r, c[2] - Math.sin(a) * rr];
+        }));
+      }
+      return out;
     };
 
-    // Game-Enjoyer: an arcade joystick. Three parts, one grid copy each:
-    // copy 0 the ball on top, copy 1 the shaft, copy 2 the base. The stick
-    // wiggles as if someone is playing.
-    const joystick: ShapeFn = (p, t, spin, copy) => {
-      const [x, y, z] = p;
-      // Square to round, keeping the grid even (for the shaft and base).
-      const dx = x * Math.sqrt(1 - (z * z) / 2), dz = z * Math.sqrt(1 - (x * x) / 2);
-      // Where the stick points right now: small circles, like play.
-      const tiltA = 0.32 * Math.sin(t * 1.7), tiltB = 0.26 * Math.sin(t * 1.1 + 1);
-      const stick = (q: V): V => {
-        // Tilt around the pivot at the top of the base.
-        const pivot = -0.42;
-        const r = rotZ(rotX([q[0], q[1] - pivot, q[2]], tiltA), tiltB);
-        return [r[0], r[1] + pivot, r[2]];
+    // Spread N points evenly along the lines, by length.
+    const sample = (lines: P[][]) => {
+      const segs: { a: P; b: P; start: number; len: number }[] = [];
+      let total = 0;
+      for (const l of lines)
+        for (let i = 0; i < l.length - 1; i++) {
+          const a = l[i], b = l[i + 1];
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+          segs.push({ a, b, start: total, len });
+          total += len;
+        }
+      const out = new Float32Array(N * 3);
+      let s = 0;
+      for (let i = 0; i < N; i++) {
+        const d = ((i + 0.5) / N) * total;
+        while (s < segs.length - 1 && segs[s].start + segs[s].len < d) s++;
+        const { a, b, start, len } = segs[s];
+        const t = len ? (d - start) / len : 0;
+        out[i * 3] = a[0] + (b[0] - a[0]) * t;
+        out[i * 3 + 1] = a[1] + (b[1] - a[1]) * t;
+        out[i * 3 + 2] = a[2] + (b[2] - a[2]) * t;
+      }
+      return out;
+    };
+
+    // ---- Shapes ---------------------------------------------------
+    // Product Designer: a cube, its 12 edges plus a 4 x 4 grid on each face.
+    const cube = (): P[][] => {
+      const s = 0.95, out: P[][] = [];
+      for (let axis = 0; axis < 3; axis++)
+        for (const u of [-s, s])
+          for (const v of [-s, s]) {
+            const a: P = [0, 0, 0], b: P = [0, 0, 0];
+            const [i, j] = [(axis + 1) % 3, (axis + 2) % 3];
+            a[axis] = -s; b[axis] = s; a[i] = b[i] = u; a[j] = b[j] = v;
+            out.push(seg(a, b), seg(a, b)); // edges twice: brighter
+          }
+      for (let axis = 0; axis < 3; axis++)
+        for (const side of [-s, s])
+          for (let k = 1; k < 4; k++) {
+            const g = -s + (2 * s * k) / 4, [i, j] = [(axis + 1) % 3, (axis + 2) % 3];
+            const a: P = [0, 0, 0], b: P = [0, 0, 0], c: P = [0, 0, 0], d: P = [0, 0, 0];
+            a[axis] = b[axis] = c[axis] = d[axis] = side;
+            a[i] = g; a[j] = -s; b[i] = g; b[j] = s;
+            c[j] = g; c[i] = -s; d[j] = g; d[i] = s;
+            out.push(seg(a, b), seg(c, d));
+          }
+      return out;
+    };
+
+    // Storyteller: an open book lying flat. Pages rise from the spine and
+    // roll over at the outer edge, over a block of stacked pages.
+    const book = (): P[][] => {
+      const W = 1.35, D = 0.85, LAYERS = 5;
+      const top = (x: number) => {
+        const u = Math.abs(x) / W;
+        return 0.06 + 0.42 * Math.sin(Math.min(1, u * 1.25) * Math.PI * 0.62) - 0.12 * u * u - 0.15;
       };
-      let out: V;
-      if (copy === 2) {
-        // Base: a low box with soft corners.
-        const n = 4;
-        const inf = Math.max(Math.abs(x), Math.abs(z));
-        const rn = Math.pow(Math.pow(Math.abs(x), n) + Math.pow(Math.abs(z), n), 1 / n) || 1;
-        out = [x * (inf / rn) * 0.95, -0.55 + y * 0.13, z * (inf / rn) * 0.7];
-      } else if (copy === 1) {
-        // Shaft: a thin cylinder rising from the base.
-        out = stick([dx * 0.08, -0.42 + (y + 1) * 0.42, dz * 0.08]);
-      } else {
-        // Ball: a sphere on top of the shaft.
-        const len = Math.hypot(x, y, z) || 1;
-        out = stick([(x / len) * 0.27, 0.62 + (y / len) * 0.27, (z / len) * 0.27]);
+      const bottom = (x: number) => top(x) - 0.04 - 0.16 * Math.pow(Math.abs(x) / W, 0.6);
+      const along = (f: (x: number) => number, z: number) => curve((t) => { const x = -W + 2 * W * t; return [x, f(x), z]; });
+      const across = (x: number, y: number) => seg([x, y, -D], [x, y, D]);
+      const out: P[][] = [];
+      for (let k = 0; k <= 6; k++) out.push(along(top, -D + (2 * D * k) / 6));
+      for (let k = 0; k <= 20; k++) { const x = -W + (2 * W * k) / 20; out.push(across(x, top(x))); }
+      for (let l = 1; l <= LAYERS; l++) {
+        const f = (x: number) => top(x) + (bottom(x) - top(x)) * (l / LAYERS);
+        out.push(along(f, -D), along(f, D), across(-W, f(-W)), across(W, f(W)));
       }
-      // Turn slowly, tilted towards the viewer so the base's top shows.
-      return rotX(rotY(out, spin * 0.5), -0.6);
+      for (const x of [-W, W]) for (const z of [-D, D]) out.push(seg([x, top(x), z], [x, bottom(x), z]));
+      return out;
     };
 
-    // Holistic Thinker: a light bulb. One surface turned around the
-    // vertical axis: round glass, a narrowing neck, a ridged screw base.
-    const bulbProfile = (s: number): [number, number] => {
-      // s runs 0 (top of the glass) to 1 (bottom of the base); returns
-      // [height, radius] at that point of the outline.
-      if (s < 0.6) {
-        const a = (s / 0.6) * 0.8 * Math.PI;
-        return [0.34 + 0.72 * Math.cos(a), 0.72 * Math.sin(a)];
+    // Product Builder: a stack of three cards; the front one has a grid.
+    const cards = (): P[][] => {
+      const out: P[][] = [];
+      const W = 1.0, H = 0.7;
+      for (let c = 2; c >= 0; c--) {
+        const x = c * 0.2 - 0.2, y = -c * 0.2 + 0.2, z = -c * 0.35;
+        out.push(roundRect(x, y, W, H, 0.14, z), roundRect(x, y, W, H, 0.14, z));
+        if (c === 0) {
+          for (let k = 1; k < 6; k++) out.push(seg([x - W, y - H + (2 * H * k) / 6, z], [x + W, y - H + (2 * H * k) / 6, z]));
+          for (let k = 1; k < 8; k++) out.push(seg([x - W + (2 * W * k) / 8, y - H, z], [x - W + (2 * W * k) / 8, y + H, z]));
+        }
       }
-      const yEnd = 0.34 + 0.72 * Math.cos(0.8 * Math.PI), rEnd = 0.72 * Math.sin(0.8 * Math.PI);
-      if (s < 0.72) {
-        const k = smooth(0, 1, (s - 0.6) / 0.12);
-        return [yEnd + (-0.46 - yEnd) * k, rEnd + (0.27 - rEnd) * k];
-      }
-      if (s < 0.94) {
-        const k = (s - 0.72) / 0.22;
-        const ridge = 0.035 * Math.max(0, Math.sin(k * Math.PI * 4)); // screw thread
-        return [-0.46 - k * 0.4, 0.27 - k * 0.04 + ridge];
-      }
-      const k = (s - 0.94) / 0.06;
-      return [-0.86 - k * 0.1, 0.23 * (1 - k)];
-    };
-    const bulb: ShapeFn = (p, t, spin) => {
-      // Direction of the base-cube point, as angles on a sphere.
-      const len = Math.hypot(p[0], p[1], p[2]) || 1;
-      const theta = Math.acos(Math.max(-1, Math.min(1, p[1] / len))); // 0 at top
-      const phi = Math.atan2(p[2], p[0]);
-      const [h, r] = bulbProfile(theta / Math.PI);
-      const out: V = [r * Math.cos(phi), h + 0.08, r * Math.sin(phi)];
-      // A gentle sway; the turn makes the grid lines drift round it.
-      return rotX(rotZ(rotY(out, spin * 0.5), 0.12 * Math.sin(t * 0.8)), -0.2);
+      return out;
     };
 
-    // UI Engineer: a browser window with a pointer. Two parts, one grid
-    // copy each: copy 0 the title bar, copy 1 the window itself. The window
-    // is drawn as an outline only, so the screen stays blank; the title bar
-    // keeps a few grid lines. The arrow pointer has a notch, which the grid
-    // can't take, so it is drawn on its own (see drawPointer).
-    const roundRect = (x: number, y: number): [number, number] => {
-      // Square to rounded square (as for the cards).
-      const n = 10;
-      const inf = Math.max(Math.abs(x), Math.abs(y));
-      const rn = Math.pow(Math.pow(Math.abs(x), n) + Math.pow(Math.abs(y), n), 1 / n) || 1;
-      return [x * (inf / rn), y * (inf / rn)];
+    // Game-Maker: a joystick. Ball on a shaft, on a flat base with a button.
+    const joystick = (): P[][] => {
+      const out: P[][] = [];
+      const base = -0.75, top = base + 0.2;
+      // Base: rounded slab (top and bottom outlines, corner posts, a grid).
+      const slab = (y: number) => curve((t) => {
+        const a = t * TAU, c = Math.cos(a), s = Math.sin(a);
+        const k = Math.pow(Math.pow(Math.abs(c), 6) + Math.pow(Math.abs(s), 6), -1 / 6);
+        return [c * k * 1.1, y, s * k * 0.8];
+      }, 80);
+      out.push(slab(base), slab(top), slab(top));
+      for (const [x, z] of [[1.1, 0], [-1.1, 0], [0, 0.8], [0, -0.8], [0.9, 0.6], [-0.9, 0.6], [0.9, -0.6], [-0.9, -0.6]] as const)
+        out.push(seg([x, base, z], [x, top, z]));
+      out.push(ring([0.62, top, 0.32], 0.14, "y"), ring([0.62, top + 0.06, 0.32], 0.14, "y"));
+      // Shaft.
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU;
+        out.push(seg([Math.cos(a) * 0.08, top, Math.sin(a) * 0.08], [Math.cos(a) * 0.08, 0.3, Math.sin(a) * 0.08]));
+      }
+      out.push(ring([0, top, 0], 0.22, "y"), ring([0, top + 0.05, 0], 0.16, "y"));
+      // Ball.
+      out.push(...globe([0, 0.58, 0], 0.36, 6, 4));
+      return out;
     };
-    const BROWSER_SCALE = 1.5;
-    // Scale, float gently, sway (a full turn would show it edge-on), and tip
-    // back a little. Shared by the window and its pointer.
-    const browserPose = (p: V, t: number, spin: number): V => {
-      const out: V = [p[0] * BROWSER_SCALE, p[1] * BROWSER_SCALE + 0.05 * Math.sin(t * 1.2), p[2] * BROWSER_SCALE];
-      return rotX(rotY(out, 0.5 * Math.sin(spin * 0.8)), -0.12);
+
+    // Holistic Thinker: a light bulb. Glass globe, screw neck, filament.
+    const bulb = (): P[][] => {
+      const out: P[][] = [];
+      const c: P = [0, 0.32, 0], r = 0.78;
+      out.push(...globe(c, r, 8, 5, -0.82, 1));
+      // Neck narrows from the globe into the screw base.
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU, y0 = c[1] - 0.82 * r, r0 = Math.sqrt(1 - 0.82 * 0.82) * r;
+        out.push(seg([Math.cos(a) * r0, y0, Math.sin(a) * r0], [Math.cos(a) * 0.3, -0.62, Math.sin(a) * 0.3]));
+      }
+      for (let k = 0; k < 5; k++) out.push(ring([0, -0.62 - k * 0.09, 0], k % 2 ? 0.27 : 0.31, "y"));
+      out.push(ring([0, -1.05, 0], 0.14, "y"));
+      // Filament: two posts and a zigzag.
+      out.push(seg([-0.12, -0.45, 0], [-0.12, 0.2, 0]), seg([0.12, -0.45, 0], [0.12, 0.2, 0]));
+      out.push(curve((t) => [-0.12 + 0.24 * t, 0.2 + 0.08 * Math.sin(t * Math.PI * 6), 0], 60));
+      return out;
     };
-    const browser: ShapeFn = (p, t, spin, copy) => {
-      const [x, y] = roundRect(p[0], p[1]);
-      // The window is 2.4 wide and 1.7 tall; the bar runs across its top.
-      const out: V =
-        copy === 1
-          ? [x * 1.2, y * 0.85, p[2] * 0.06]
-          : [x * 1.2, 0.68 + y * 0.17, -0.09 + p[2] * 0.04];
-      return browserPose(out, t, spin);
-    };
-    // The pointer: a classic arrow cursor (tip top left, notch, tail down
-    // right), in the middle of the screen, just in front of it.
-    const POINTER: [number, number][] = [
+
+    // UI Engineer: a browser window with an arrow pointer on its screen.
+    const ARROW: [number, number][] = [
       [97, 52], [590, 293], [405, 368], [575, 578], [478, 655], [318, 430], [195, 590],
-    ].map(([x, y]) => [(x - 340) * 0.0011, -(y - 350) * 0.0011 - 0.08]);
-
-    const shapes: Record<string, ShapeFn> = { cube, book, cards, joystick, bulb, browser };
-    const pick = (name: string | undefined) => shapes[name ?? ""] ?? cube;
-    // Flat shapes squash one axis of the base cube. Lines stacked along that
-    // axis would crowd into a solid blob, so only every Nth one is drawn.
-    // A list gives one setting per grid copy (for shapes made of parts).
-    type Thin = { axis: number; every: number } | undefined;
-    const thinAxis = new Map<ShapeFn, Thin | Thin[]>([
-      [book, { axis: 1, every: 4 }], // a few lines suggest the stack of pages
-      [cards, { axis: 1, every: 12 }], // just each card's outline
-      // Joystick: ball and shaft are small, so every 3rd line in all
-      // directions (axis -1); the flat base, just its outline.
-      [joystick, [{ axis: -1, every: 3 }, { axis: -1, every: 3 }, { axis: 1, every: 12 }]],
-      // Browser: the title bar shows every 3rd line; the window, just its
-      // outline (a blank screen).
-      [browser, [{ axis: -1, every: 3 }, { axis: -1, every: 12 }]],
-    ]);
-    const thinFor = (v: Thin | Thin[], copy: number) => (Array.isArray(v) ? v[copy] : v);
-    // How many grid copies each shape uses (one, unless listed here).
-    const copiesOf = (fn: ShapeFn) => (fn === cards || fn === joystick ? 3 : fn === browser ? 2 : 1);
-    // Shapes whose back copies are drawn as outlines only.
-    const outlineBehind = (fn: ShapeFn) => fn === cards;
-
-    // ---- Morphing -----------------------------------------------------
-    // The shape on screen is a blend: from one shape to the next.
-    let fromFn: ShapeFn = cube;
-    let toFn: ShapeFn = cube;
-    let fromThin: Thin | Thin[];
-    let fromCopies = 1;
-    let fromPointer = 0; // how much of the browser pointer the morph starts from
-    let morphStart = -1e9;
-    const progress = (now: number) => (reduce ? 1 : Math.min(1, (now - morphStart) / (MORPH * 1000)));
-
-    const blend = (a: ShapeFn, b: ShapeFn, k: number): ShapeFn => (p, t, spin, copy) => {
-      if (k <= 0) return a(p, t, spin, copy);
-      if (k >= 1) return b(p, t, spin, copy);
-      const pa = a(p, t, spin, copy), pb = b(p, t, spin, copy);
-      return [pa[0] + (pb[0] - pa[0]) * k, pa[1] + (pb[1] - pa[1]) * k, pa[2] + (pb[2] - pa[2]) * k];
+    ].map(([x, y]) => [(x - 340) * 0.0016, -(y - 350) * 0.0016 - 0.15]);
+    const browser = (): P[][] => {
+      const out: P[][] = [];
+      const W = 1.45, H = 1.0;
+      out.push(roundRect(0, 0, W, H, 0.1, 0), roundRect(0, 0, W, H, 0.1, 0), roundRect(0, 0, W, H, 0.1, -0.14));
+      for (const [x, y] of [[W, H], [-W, H], [W, -H], [-W, -H]] as const)
+        out.push(seg([x * 0.97, y * 0.95, 0], [x * 0.97, y * 0.95, -0.14]));
+      out.push(seg([-W, 0.72, 0], [W, 0.72, 0]), seg([-W, 0.72, 0], [W, 0.72, 0]));
+      for (let d = 0; d < 3; d++) out.push(ring([-1.25 + d * 0.17, 0.86, 0], 0.045, "z", 16));
+      out.push(seg([0.15, 0.86, 0], [1.15, 0.86, 0])); // the address bar
+      const arrow = (z: number) => [...ARROW, ARROW[0]].map(([x, y]) => [x, y, z] as P);
+      out.push(arrow(0.14), arrow(0.14), arrow(0.06));
+      return out;
     };
 
-    const morphTo = (name: string | undefined) => {
-      const now = performance.now();
-      // Start from whatever is on screen now, even mid-morph.
-      const k = ease(progress(now));
-      fromPointer = fromPointer + ((toFn === browser ? 1 : 0) - fromPointer) * k;
-      fromThin = k >= 0.5 ? thinAxis.get(toFn) : fromThin;
-      fromCopies = k >= 1 ? copiesOf(toFn) : Math.max(fromCopies, copiesOf(toFn));
-      fromFn = k >= 1 ? toFn : blend(fromFn, toFn, k);
-      toFn = pick(name);
-      morphStart = now;
-      start();
-      if (reduce) draw(now);
+    const SHAPES: Record<string, Shape> = {
+      cube: { lines: cube, spin: true },
+      book: { lines: book, spin: true, tilt: 0.45 }, // tilt: lean towards us so the pages show
+      cards: { lines: cards, spin: false }, // flat shapes sway; edge-on they vanish
+      joystick: { lines: joystick, spin: true, tilt: 0.15 },
+      bulb: { lines: bulb, spin: true },
+      browser: { lines: browser, spin: false },
+    };
+    const cache = new Map<string, Float32Array>();
+    const pointsFor = (name: string) => {
+      if (!cache.has(name)) cache.set(name, sample(SHAPES[name].lines()));
+      return cache.get(name)!;
     };
 
-    // ---- Drawing ------------------------------------------------------
-    let size = 0;
-    let dpr = 1;
-    let angle = 0; // spin, passed to each shape
-    let last = performance.now();
-    const pts = new Float32Array(COPIES * 6 * (RES + 1) * (RES + 1) * 3); // screen x, y and depth
-    const facing = new Float32Array(COPIES * 6 * (RES + 1) * (RES + 1));
+    // ---- Three.js -------------------------------------------------
+    const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true });
+    const scene = new Scene();
+    const camera = new PerspectiveCamera(40, 1, 0.1, 100);
+    camera.position.set(0, 0, 7);
+
+    // Start as a loose ball of points; it gathers into the first shape.
+    const ball = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      const y = 1 - (2 * (i + 0.5)) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996, k = 0.4 + Math.random() * 0.9;
+      ball.set([Math.cos(a) * r * k, y * k, Math.sin(a) * r * k], i * 3);
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute("position", new BufferAttribute(ball, 3));
+    const seeds = new Float32Array(N);
+    for (let i = 0; i < N; i++) seeds[i] = Math.random();
+    geo.setAttribute("seed", new BufferAttribute(seeds, 1));
+
+    // Soft round points; the far side is dimmer. They shimmer only while
+    // the shape is changing.
+    const mat = new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      uniforms: { uTime: { value: 0 }, uSize: { value: 1 }, uColor: { value: new Color(accent) }, uBurst: { value: 0 } },
+      vertexShader: `
+        attribute float seed;
+        uniform float uTime, uSize, uBurst;
+        varying float vDepth;
+        void main() {
+          vec3 p = position;
+          float w = 0.004 + 0.12 * uBurst;
+          p += w * vec3(sin(uTime * 1.3 + seed * 40.0), cos(uTime * 1.1 + seed * 31.0), sin(uTime * 0.9 + seed * 23.0));
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = uSize * (1.4 + 1.8 * seed) * (7.0 / -mv.z);
+          vDepth = -mv.z;
+        }`,
+      fragmentShader: `
+        uniform vec3 uColor;
+        varying float vDepth;
+        void main() {
+          float a = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5));
+          float fade = clamp(1.4 - (vDepth - 5.5) * 0.35, 0.35, 1.0);
+          gl_FragColor = vec4(uColor, a * 0.7 * fade);
+        }`,
+    });
+    const points = new Points(geo, mat);
+    points.scale.setScalar(SIZE);
+    scene.add(points);
 
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      size = wrap.clientWidth;
-      canvas.width = size * dpr;
-      canvas.height = size * dpr;
+      const size = canvas.clientWidth;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(size, size, false);
+      // Point size follows the canvas, so phones and desktops look alike.
+      mat.uniforms.uSize.value = renderer.getPixelRatio() * (size / 600);
     };
+
+    // ---- Motion ---------------------------------------------------
+    let shape: Shape = SHAPES.cube;
+    let target = pointsFor("cube");
+    let burst = 0; // 1 right after a change, fading to 0
+    let spin = 0.6, sway = 0, tilt = 0;
+    let last = performance.now();
 
     const draw = (now: number) => {
       const t = now / 1000;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      const k = progress(now);
-      const e = ease(k);
-      const shape = blend(fromFn, toFn, e);
-      // A quicker turn and a small shrink while morphing hide the in-between.
-      const burst = Math.sin(Math.PI * k);
-      if (!reduce) angle += dt * (SPIN + 3.2 * burst);
-      const shrink = 1 - 0.12 * burst;
-
-      const scale = size * SIZE * shrink;
-      const f = 4.2;
-      const n1 = RES + 1;
-      // Grid copies in use: during a morph, whichever shape needs more.
-      const used = k >= 1 ? copiesOf(toFn) : Math.max(fromCopies, copiesOf(toFn));
-
-      // 1. Place every grid point on screen.
-      for (let copy = 0; copy < used; copy++) faces.forEach((face, f0) => {
-        const fi = copy * 6 + f0;
-        for (let i = 0; i <= RES; i++) {
-          for (let j = 0; j <= RES; j++) {
-            const a = -1 + (2 * i) / RES, b = -1 + (2 * j) / RES;
-            const p: V = [0, 1, 2].map((c) => face.n[c] + face.u[c] * a + face.v[c] * b) as V;
-            const q = rotX(shape(p, t, angle, copy), 0.32);
-            const s = f / (f + q[2]);
-            const at = ((fi * n1 + i) * n1 + j) * 3;
-            pts[at] = size / 2 + q[0] * s * scale;
-            pts[at + 1] = size / 2 - q[1] * s * scale;
-            pts[at + 2] = q[2];
-          }
-        }
-      });
-
-      // 2. Work out which way each little patch faces (towards us or away),
-      //    from its neighbours on screen.
-      for (let fi = 0; fi < used * 6; fi++) {
-        for (let i = 0; i <= RES; i++) {
-          for (let j = 0; j <= RES; j++) {
-            const i0 = Math.max(0, i - 1), i1 = Math.min(RES, i + 1);
-            const j0 = Math.max(0, j - 1), j1 = Math.min(RES, j + 1);
-            const A = ((fi * n1 + i1) * n1 + j) * 3, B = ((fi * n1 + i0) * n1 + j) * 3;
-            const C = ((fi * n1 + i) * n1 + j1) * 3, D = ((fi * n1 + i) * n1 + j0) * 3;
-            const ux = pts[A] - pts[B], uy = pts[A + 1] - pts[B + 1];
-            const vx = pts[C] - pts[D], vy = pts[C + 1] - pts[D + 1];
-            // Screen-space winding: positive when the patch faces the viewer.
-            const cross = ux * vy - uy * vx;
-            const len = Math.hypot(ux, uy) * Math.hypot(vx, vy) || 1;
-            facing[(fi * n1 + i) * n1 + j] = cross / len;
-          }
-        }
+      const pos = geo.attributes.position.array as Float32Array;
+      // Each point eases to its spot at its own speed, so the change ripples.
+      for (let i = 0; i < N; i++) {
+        const k = reduce ? 1 : Math.min(1, dt * (2.2 + 3.5 * seeds[i]));
+        const j = i * 3;
+        pos[j] += (target[j] - pos[j]) * k;
+        pos[j + 1] += (target[j + 1] - pos[j + 1]) * k;
+        pos[j + 2] += (target[j + 2] - pos[j + 2]) * k;
       }
-
-      // 3. Draw the grid lines, skipping the parts that face away.
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, size, size);
-      ctx.lineCap = "round";
-      const step = RES / GRID;
-      const thin = e < 0.5 ? fromThin : thinAxis.get(toFn);
-      const axisOf = (d: V) => (d[0] ? 0 : d[1] ? 1 : 2);
-      const line = (fi: number, along: "i" | "j", fixed: number) => {
-        for (let m = 0; m < RES; m++) {
-          const [i0, j0, i1, j1] = along === "i" ? [m, fixed, m + 1, fixed] : [fixed, m, fixed, m + 1];
-          const a = (fi * n1 + i0) * n1 + j0, b = (fi * n1 + i1) * n1 + j1;
-          const fc = (facing[a] + facing[b]) / 2;
-          if (fc < 0.02) continue;
-          const lit = Math.min(1, fc * 1.4) * (1 - 0.22 * Math.floor(fi / 6)); // cards further back are dimmer
-          ctx.strokeStyle = shade(0.45 + 0.55 * lit);
-          ctx.lineWidth = (0.9 + 0.7 * lit) * (size / 340);
-          ctx.beginPath();
-          ctx.moveTo(pts[a * 3], pts[a * 3 + 1]);
-          ctx.lineTo(pts[b * 3], pts[b * 3 + 1]);
-          ctx.stroke();
-        }
-      };
-      // A stack (several copies) is drawn back to front. Each card first
-      // blacks out what's behind it, so the stack reads as solid cards.
-      // Every shape gets that fill, so the hero's glow behind the object
-      // never shows through the gaps in its wireframe.
-      const stacked = e < 0.5 ? fromCopies > 1 : copiesOf(toFn) > 1;
-      const backOutline = stacked && outlineBehind(e < 0.5 ? fromFn : toFn);
-      const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#000";
-      for (let copy = used - 1; copy >= 0; copy--) {
-        {
-          ctx.fillStyle = bg;
-          ctx.strokeStyle = bg;
-          ctx.lineWidth = 1;
-          faces.forEach((_, f0) => {
-            const fi = copy * 6 + f0;
-            for (let i = 0; i < RES; i += step) {
-              for (let j = 0; j < RES; j += step) {
-                const c = (fi * n1 + i + step / 2) * n1 + j + step / 2;
-                if (facing[c] < 0.02) continue;
-                const q = [
-                  (fi * n1 + i) * n1 + j,
-                  (fi * n1 + i + step) * n1 + j,
-                  (fi * n1 + i + step) * n1 + j + step,
-                  (fi * n1 + i) * n1 + j + step,
-                ];
-                ctx.beginPath();
-                q.forEach((v, n) => (n ? ctx.lineTo(pts[v * 3], pts[v * 3 + 1]) : ctx.moveTo(pts[v * 3], pts[v * 3 + 1])));
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke(); // closes hairline gaps between patches
-              }
-            }
-          });
-        }
-        faces.forEach((face, f0) => {
-          const fi = copy * 6 + f0;
-          for (let g = 0; g <= GRID; g++) {
-            // Lines running along u sit at fixed v (and the other way round).
-            // Skip the ones stacked along a squashed axis, except the edges.
-            const keep = (stackAxis: number) =>
-              (!thinFor(thin, copy) ||
-                (thinFor(thin, copy)!.axis !== -1 && thinFor(thin, copy)!.axis !== stackAxis) ||
-                g === 0 || g === GRID || g % thinFor(thin, copy)!.every === 0) &&
-              // Cards behind the front one: outline only. Front card: every
-              // other line, so it reads as a calm card, not a net.
-              (!backOutline || g === 0 || g === GRID || (copy === 0 && g % 2 === 0));
-            if (keep(axisOf(face.v))) line(fi, "i", g * step);
-            if (keep(axisOf(face.u))) line(fi, "j", g * step);
-          }
-        });
+      geo.attributes.position.needsUpdate = true;
+      burst = reduce ? 0 : Math.max(0, burst - dt * 0.9);
+      // Spinning shapes turn round; flat ones sway and ease round to face
+      // the front. A change adds a quick twirl.
+      if (!reduce) {
+        spin += dt * ((shape.spin ? SPIN : 0) + 2.5 * burst);
+        if (!shape.spin) spin += (Math.round(spin / TAU) * TAU - spin) * Math.min(1, dt * 2.5);
+        sway = shape.spin ? sway * 0.95 : 0.45 * Math.sin(t * 0.6);
       }
-
-      // 4. The browser's pointer, faded in and out with the morph.
-      const pointer = fromPointer + ((toFn === browser ? 1 : 0) - fromPointer) * e;
-      if (pointer > 0.01) drawPointer(t, pointer, scale, f, bg);
+      tilt += ((shape.tilt ?? 0) - tilt) * (reduce ? 1 : Math.min(1, dt * 2));
+      points.rotation.set(0.25 + tilt + (reduce ? 0 : 0.06 * Math.sin(t * 0.5)), spin + sway, 0);
+      // Float gently.
+      points.position.y = reduce ? 0 : 0.05 * Math.sin(t * 1.2);
+      mat.uniforms.uBurst.value = burst;
+      mat.uniforms.uTime.value = t;
+      renderer.render(scene, camera);
     };
 
-    // A flat arrow with a little depth: the back outline, the edges joining
-    // it to the front, then the front, blacked out and outlined.
-    const drawPointer = (t: number, alpha: number, scale: number, f: number, bg: string) => {
-      const place = (z: number) =>
-        POINTER.map(([x, y]) => {
-          const q = rotX(browserPose([x, y, z], t, angle), 0.32);
-          const s = f / (f + q[2]);
-          return [size / 2 + q[0] * s * scale, size / 2 - q[1] * s * scale] as const;
-        });
-      const front = place(-0.12), back = place(-0.08);
-      const path = (pts: readonly (readonly [number, number])[]) => {
-        ctx.beginPath();
-        pts.forEach(([x, y], n) => (n ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-        ctx.closePath();
-      };
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.lineJoin = "round";
-      ctx.lineWidth = 1.1 * (size / 340);
-      ctx.strokeStyle = shade(0.55);
-      path(back);
-      ctx.stroke();
-      ctx.beginPath();
-      front.forEach(([x, y], n) => {
-        ctx.moveTo(x, y);
-        ctx.lineTo(back[n][0], back[n][1]);
-      });
-      ctx.stroke();
-      path(front);
-      ctx.fillStyle = bg;
-      ctx.fill();
-      ctx.lineWidth = 1.6 * (size / 340);
-      ctx.strokeStyle = shade(1);
-      ctx.stroke();
-      ctx.restore();
+    const morphTo = (name: string | undefined) => {
+      const key = name && SHAPES[name] ? name : "cube";
+      shape = SHAPES[key];
+      target = pointsFor(key);
+      burst = 1;
+      if (reduce) draw(performance.now());
     };
 
     // ---- Loop -----------------------------------------------------------
@@ -505,16 +383,19 @@
       draw(now);
       raf = requestAnimationFrame(loop);
     };
-    function start() {
-      if (!raf && visible && !document.hidden && !reduce) raf = requestAnimationFrame(loop);
-    }
+    const start = () => {
+      if (!raf && visible && !document.hidden && !reduce) {
+        last = performance.now();
+        raf = requestAnimationFrame(loop);
+      }
+    };
     const stop = () => {
       cancelAnimationFrame(raf);
       raf = 0;
     };
 
     resize();
-    angle = 0.6;
+    if (reduce) (geo.attributes.position.array as Float32Array).set(target);
     draw(performance.now()); // first frame, also the still frame under reduced motion
     window.addEventListener("resize", () => {
       resize();

@@ -27,7 +27,7 @@ const { hero } = site;
       <h1>{hero.greeting}</h1>
       <p class="role">
         {hero.rolePrefix}{" "}
-        <button class="type" type="button" data-roles={JSON.stringify(hero.roles)} aria-label={`${hero.roles[0].label}. Show next role`}>
+        <button class="type" type="button" data-roles={JSON.stringify(hero.roles)} data-auto={hero.autoShuffle} aria-label={`${hero.roles[0].label}. Show next role`}>
           <span class="slot"><span class="typed">{hero.roles[0].label}</span>{hero.roles.map((r) => <span class="ghost" aria-hidden="true">{r.label}</span>)}</span>
           <svg class="cycle" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
@@ -423,22 +423,52 @@ const { hero } = site;
       surgeFrame = requestAnimationFrame(step);
     };
 
-    const next = () => {
+    // auto: picked by the idle shuffle, not a click. It jumps to a random
+    // other role and stays quiet for screen readers (no announcement).
+    const next = (auto = false) => {
       if (roles.length < 2) return;
-      button.classList.add("used");
+      if (!auto) button.classList.add("used");
       surge();
-      index = (index + 1) % roles.length;
+      index = auto ? (index + 1 + Math.floor(Math.random() * (roles.length - 1))) % roles.length : (index + 1) % roles.length;
       const role = roles[index];
       scrambleTo(role.label);
-      announce(role);
+      if (auto) button.setAttribute("aria-label", `${role.label}. Show next role`);
+      else announce(role);
       window.dispatchEvent(new CustomEvent("role:change", { detail: { shape: role.shape } }));
+      wait();
     };
 
-    button.addEventListener("click", next);
-    window.addEventListener("role:next", next); // sent when the object is clicked
+    // ---- Idle shuffle ----------------------------------------------
+    // After AUTO seconds with no clicks, keys, scrolling or hovering on the
+    // role or the object, show a random other role. Paused while the hero
+    // is off screen or the tab is hidden.
+    const AUTO = Number(button.dataset.auto) * 1000;
+    const heroEl = document.querySelector<HTMLElement>(".hero");
+    const objectEl = document.querySelector<HTMLElement>(".hero .wire-object");
+    let idleTimer = 0;
+    let inView = true;
+    let hovering = false;
+    function wait() {
+      clearTimeout(idleTimer);
+      if (reduce || !AUTO || !inView || hovering || document.hidden) return;
+      idleTimer = window.setTimeout(() => next(true), AUTO);
+    }
+    for (const type of ["pointerdown", "keydown", "wheel", "touchmove"]) window.addEventListener(type, wait, { passive: true });
+    for (const el of [button, objectEl]) {
+      el?.addEventListener("pointerenter", () => { hovering = true; wait(); });
+      el?.addEventListener("pointerleave", () => { hovering = false; wait(); });
+    }
+    button.addEventListener("focus", () => { hovering = true; wait(); });
+    button.addEventListener("blur", () => { hovering = false; wait(); });
+    document.addEventListener("visibilitychange", wait);
+    if (heroEl) new IntersectionObserver(([e]) => { inView = e.isIntersecting; wait(); }).observe(heroEl);
+
+    button.addEventListener("click", () => next());
+    window.addEventListener("role:next", () => next()); // sent when the object is clicked
     // Show the first role's shape once the object is ready.
-    window.addEventListener("load", () =>
-      window.dispatchEvent(new CustomEvent("role:change", { detail: { shape: roles[0]?.shape } })),
-    );
+    window.addEventListener("load", () => {
+      window.dispatchEvent(new CustomEvent("role:change", { detail: { shape: roles[0]?.shape } }));
+      wait();
+    });
   }
 </script>
