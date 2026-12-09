@@ -658,7 +658,8 @@ import { site } from "../site.config";
       // Trails while flying; a clean frame otherwise.
       if (mode === "fly" || mode === "back" || mode === "reveal") renderer.render(fadeScene, camera);
       else renderer.clear();
-      if (mode !== "deck") renderer.render(scene, camera);
+      // (mode as Mode): setMode() above may have just switched it to "deck".
+      if ((mode as Mode) !== "deck") renderer.render(scene, camera);
       else renderer.clear();
     };
 

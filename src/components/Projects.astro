@@ -260,6 +260,7 @@ const total = site.projects.length;
 
   if (section && cards.length) {
     const N = cards.length;
+    const BLUR = 6; // px of blur on the card waiting behind; clears as it comes forward
     let queued = false;
     const layout = () => {
       queued = false;
@@ -267,7 +268,7 @@ const total = site.projects.length;
       const p = Math.min(Math.max((window.scrollY - top) / window.innerHeight, 0), N - 1);
       cards.forEach((card, i) => {
         const l = p - i;
-        let ty = 0, s = 1, b = 1, o = 1;
+        let ty = 0, s = 1, b = 1, o = 1, blur = 0;
         if (l > 0) {
           ty = -l * 110;
         } else {
@@ -275,10 +276,11 @@ const total = site.projects.length;
           s = 1 - 0.06 * k;
           ty = k * 17;
           b = 1 - 0.65 * k;
+          blur = BLUR * k;
           o = -l > 1 ? Math.max(0, 2 + l) : 1; // further back: fade out
         }
         card.style.transform = `translateX(-50%) translateY(${ty}vh) scale(${s})`;
-        card.style.filter = b < 1 ? `brightness(${b})` : "";
+        card.style.filter = b < 1 ? `brightness(${b}) blur(${blur.toFixed(2)}px)` : "";
         card.style.opacity = String(o);
         card.style.visibility = o <= 0 ? "hidden" : "";
       });
