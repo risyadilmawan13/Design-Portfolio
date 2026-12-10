@@ -90,7 +90,7 @@ const { hero } = site;
     transition: none;
   }
 
-  /* Grainy gradient behind the hero: blurred violet and lime blobs that
+  /* Grainy gradient behind the hero: soft violet and lime blobs that
      wander and stretch like a lava lamp, film grain on top, faded out
      toward the bottom edge. Clicking the role makes them surge (see the
      script). Colours: theme.glowA / theme.glowB in site.config.ts. */
@@ -105,7 +105,6 @@ const { hero } = site;
     position: absolute;
     inset: 0;
     opacity: 0.3;
-    filter: blur(40px);
     transition: opacity 1.2s var(--ease);
   }
   .glow.surge {
@@ -114,8 +113,9 @@ const { hero } = site;
   }
   /* The box the blobs live in: a wide band around the wireframe object.
      The script sizes it to the object (2.2x its width, its full height);
-     these values are the fallback. Blobs that drift out are clipped, and
-     the blur above softens the box's edges. */
+     these values are the fallback. Blobs that drift out are clipped; the
+     mask fades the box's edges. (No blur filter: re-blurring the moving
+     blobs every frame was the costliest thing on the page.) */
   .field {
     position: absolute;
     left: 25%;
@@ -123,6 +123,13 @@ const { hero } = site;
     width: 50%;
     height: 40%;
     overflow: hidden;
+    scale: 1.35; /* stands in for the spread the old blur gave */
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 25%, #000 75%, transparent),
+      linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(to right, transparent, #000 25%, #000 75%, transparent),
+      linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent);
+    mask-composite: intersect;
     transition: transform 1.2s var(--ease);
   }
   .glow.surge .field {
@@ -132,8 +139,8 @@ const { hero } = site;
   .blob {
     position: absolute;
     border-radius: 50%;
-    /* Solid core out to 35%, then fades: keeps each blob's shape readable. */
-    background: radial-gradient(closest-side, var(--c) 35%, transparent);
+    /* Long, even fade from the centre: soft without a blur filter. */
+    background: radial-gradient(closest-side, var(--c) 0%, color-mix(in srgb, var(--c) 55%, transparent) 40%, transparent 100%);
     animation: var(--path) var(--t) ease-in-out infinite alternate;
   }
   .b1 { --c: var(--glow-a); --path: lava1; --t: 19s; width: 65%; height: 60%; left: 0%; top: 5%; }
@@ -165,8 +172,7 @@ const { hero } = site;
     content: "";
     position: absolute;
     inset: 0;
-    opacity: 0.15;
-    mix-blend-mode: overlay;
+    opacity: 0.07;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 

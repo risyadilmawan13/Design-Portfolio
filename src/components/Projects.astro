@@ -18,7 +18,7 @@ const total = site.projects.length;
       <a class="card" href={p.href} style={`z-index:${total - i}`} data-index={i}>
         <div class="thumb" aria-hidden="true">
           {p.thumbnail && /\.(mp4|webm)$/i.test(p.thumbnail) ? (
-            <video src={src(p.thumbnail)} autoplay muted loop playsinline preload="metadata"></video>
+            <video src={src(p.thumbnail)} poster={p.poster ? src(p.poster) : undefined} muted loop playsinline preload="metadata"></video>
           ) : p.thumbnail ? (
             <img src={src(p.thumbnail)} alt="" loading={i < 2 ? "eager" : "lazy"} />
           ) : (
@@ -100,8 +100,19 @@ const total = site.projects.length;
     text-decoration: none;
     transform: translateX(-50%);
     transform-origin: 50% 50%;
-    will-change: transform, filter;
+    will-change: transform;
     box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
+  }
+  /* Dims cards waiting behind the front one (--dim set from the script).
+     A black layer is cheaper to animate than a filter on the whole card. */
+  .card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: #000;
+    opacity: var(--dim, 0);
+    pointer-events: none;
   }
 
   /* Thumbnail fills the card. */
@@ -254,21 +265,31 @@ const total = site.projects.length;
   // Deck layout from scroll. p: how many screens into the section,
   // 0..N-1. For card i, l = p - i: the current card (l > 0) lifts away;
   // cards still to come (l <= 0) wait behind it, only the next one
-  // peeking out below.
+  // peeking out below. Only the front card's video plays.
   const section = document.querySelector<HTMLElement>("#projects");
   const cards = [...(section?.querySelectorAll<HTMLElement>(".card") ?? [])];
 
   if (section && cards.length) {
     const N = cards.length;
-    const BLUR = 6; // px of blur on the card waiting behind; clears as it comes forward
+    const videos = cards.map((card) => card.querySelector("video"));
+    let top = 0; // section's page offset; measured on load and resize only
+    const measure = () => {
+      top = section.getBoundingClientRect().top + window.scrollY;
+    };
     let queued = false;
     const layout = () => {
       queued = false;
-      const top = section.getBoundingClientRect().top + window.scrollY;
       const p = Math.min(Math.max((window.scrollY - top) / window.innerHeight, 0), N - 1);
+      const front = Math.round(p);
+      videos.forEach((v, i) => {
+        if (!v) return;
+        if (i === front) {
+          if (v.paused) v.play().catch(() => {});
+        } else if (!v.paused) v.pause();
+      });
       cards.forEach((card, i) => {
         const l = p - i;
-        let ty = 0, s = 1, b = 1, o = 1, blur = 0;
+        let ty = 0, s = 1, b = 1, o = 1;
         if (l > 0) {
           ty = -l * 110;
         } else {
@@ -276,11 +297,10 @@ const total = site.projects.length;
           s = 1 - 0.06 * k;
           ty = k * 17;
           b = 1 - 0.65 * k;
-          blur = BLUR * k;
           o = -l > 1 ? Math.max(0, 2 + l) : 1; // further back: fade out
         }
         card.style.transform = `translateX(-50%) translateY(${ty}vh) scale(${s})`;
-        card.style.filter = b < 1 ? `brightness(${b}) blur(${blur.toFixed(2)}px)` : "";
+        card.style.setProperty("--dim", (1 - b).toFixed(3));
         card.style.opacity = String(o);
         card.style.visibility = o <= 0 ? "hidden" : "";
       });
@@ -292,7 +312,15 @@ const total = site.projects.length;
       }
     };
     window.addEventListener("scroll", queue, { passive: true });
-    window.addEventListener("resize", queue);
+    window.addEventListener("resize", () => {
+      measure();
+      queue();
+    });
+    window.addEventListener("load", () => {
+      measure(); // fonts and images may have moved the section
+      queue();
+    });
+    measure();
     layout();
   }
 </script>

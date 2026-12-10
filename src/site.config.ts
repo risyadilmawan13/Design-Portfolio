@@ -77,6 +77,8 @@ export const site = {
   //   (2400 x 1400 px), cropped to fill the card. Keep the top and bottom
   //   calm: the year, number and title sit on top of them.
   //   Leave empty ("") to show a plain card until you add one.
+  // poster: for a video thumbnail, a still of its first frame (WebP),
+  //   shown until the video plays. Optional.
   // summary + result: revealed under the title when someone hovers the
   //   card (always shown on phones). Leave either empty ("") to hide it.
   // href: where the card links (the case study page, once we build it).
@@ -85,7 +87,7 @@ export const site = {
       year: "2024",
       title: "Convert Tenure",
       company: "Indodana",
-      thumbnail: "/images/convert-tenure/hero.png",
+      thumbnail: "/images/convert-tenure/hero.webp",
       summary: "Letting PayLater users stretch a bill into smaller installments.",
       result: "~IDR 145M added revenue · ~2% shift to longer tenures",
       href: "#",
@@ -95,6 +97,7 @@ export const site = {
       title: "Pricing & Urgency Experiment",
       company: "Indodana",
       thumbnail: "/images/proj-2/hero-loop.mp4",
+      poster: "/images/proj-2/hero-loop-poster.webp",
       summary: "How far can e-commerce urgency tactics go in lending?",
       result: "~1% higher disbursement · ~IDR 4.0B more disbursed",
       href: "#",
@@ -104,6 +107,7 @@ export const site = {
       title: "Employee Benefit Portal",
       company: "Cermati",
       thumbnail: "/images/convert-tenure/indodana_tilt_loop.mp4",
+      poster: "/images/convert-tenure/indodana_tilt_loop-poster.webp",
       summary: "Letting HR teams manage staff insurance themselves.",
       result: "35% of clients adopted it in 3 months",
       href: "#",
@@ -113,6 +117,7 @@ export const site = {
       title: "Product Card Revamp",
       company: "Dekoruma",
       thumbnail: "/images/convert-tenure/indodana_tilt_loop.mp4",
+      poster: "/images/convert-tenure/indodana_tilt_loop-poster.webp",
       summary: "Bringing in-store merchandising online.",
       result: "5% lower bounce · 12% more private-label sales",
       href: "#",
@@ -122,6 +127,7 @@ export const site = {
     title: string;
     company: string;
     thumbnail: string;
+    poster?: string;
     summary: string;
     result: string;
     href: string;
