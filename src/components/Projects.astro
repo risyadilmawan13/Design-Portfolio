@@ -486,6 +486,7 @@ deckCss += `@supports (animation-timeline: view()){#projects{view-timeline: --de
     // Full relayout after measuring (cards' px offsets depend on svh).
     const relayout = () => {
       measure();
+      if (!holding) restP = pNow(); // the deck may have moved
       lastT.fill("");
       segShown = -1;
       queue();
@@ -500,108 +501,90 @@ deckCss += `@supports (animation-timeline: view()){#projects{view-timeline: --de
     window.addEventListener("load", relayout); // fonts and images may have moved the section
     reduced.addEventListener("change", relayout);
 
-    // ---- Entry lock ----------------------------------------------------
-    // Backup for the first card's snap-stop, which some browsers ignore
-    // during momentum scrolling: a flick from the hero that carries more
-    // than 35% of a step into the deck is pulled back to card 1, once.
-    // Only when entering from above, in one gesture (the crossing came
-    // within 700ms of leaving the hero, or no touchend / wheel pause since
-    // then, and no finger dragging slowly). Never scrolling up from About,
-    // never for link or menu jumps, never under reduced motion.
-    const LOCK_MS = 700;
+    // ---- Entry catch: a flick from the hero lands on project 1 -------
+    // Backs up the first card's snap-stop, which browsers ignore during
+    // momentum. A wheel / trackpad gesture (or a touch release, when
+    // momentum takes over) that starts in the hero remembers that; when
+    // the scroll reaches the deck the page lands exactly on card 1 and
+    // holds there while the momentum dies out. Inside the deck nothing is
+    // caught: the cards follow the scroll freely. A finger on the screen
+    // always scrubs freely; anchor links, keys, scrolling up from the deck
+    // or About, and reduced motion are left alone.
     const root = document.documentElement;
-    let above = window.scrollY < top - 2; // above the deck
-    let armed = above; // a crossing can still be caught
-    let leftAt = 0; // when the scroll left "above the deck"
-    let gestureBreak = false; // touchend or wheel pause since leaving
+    let origin: number | null = null; // p where the current gesture started
     let touching = false;
     let lastWheel = 0;
     let navigating = false; // scroll started by a link click or hashchange
     let idleTimer = 0;
-    let lockQueued = false;
+    let restTimer = 0;
+    let flickQueued = false;
 
     // ---- Scroll hold ----
-    // Stopping a flick at card 1 can't rely on cancelling wheel events:
-    // browsers only let the first wheel event of a trackpad gesture be
-    // cancelled, and momentum keeps coming after scrollTo. Hiding the
-    // root's overflow stops all scrolling, momentum included, on every
-    // input. It stays hidden until the wheel stream pauses for 150ms (at
-    // most 2s), so the next swipe scrolls on as usual. (scrollbar-gutter
-    // in global.css keeps the layout from shifting meanwhile.)
+    // Stopping a flick can't rely on cancelling wheel events: browsers
+    // only let the first wheel event of a trackpad gesture be cancelled,
+    // and momentum keeps coming after scrollTo. Hiding the root's overflow
+    // stops all scrolling, momentum included, on every input. It lifts as
+    // soon as the user starts a new swipe (the wheel steps grow again after
+    // the momentum's fading ones, or change direction), a key is pressed or
+    // a finger touches the screen; otherwise once the wheel stream pauses
+    // for 150ms, and never later than 800ms. (scrollbar-gutter in
+    // global.css keeps the layout from shifting meanwhile.)
+    const HOLD_MAX = 800;
     let holding = false;
     let holdTimer = 0;
     let holdEnd = 0;
+    let holdY = 0; // where the page is pinned while holding
+    let holdMin = Infinity; // smallest wheel step seen during the hold
+    let holdSign = 0; // direction of the flick being held
     const release = () => {
       holding = false;
       clearTimeout(holdTimer);
       root.style.overflow = "";
       window.removeEventListener("wheel", extendHold);
     };
-    const extendHold = () => {
-      if (performance.now() > holdEnd) return release();
+    const extendHold = (e: WheelEvent) => {
+      const d = Math.abs(e.deltaY);
+      const sign = Math.sign(e.deltaY);
+      // New swipe: the opposite direction, or a step at least twice (and
+      // 6px more than) the smallest step of the fading momentum.
+      const newSwipe = (sign && holdSign && sign !== holdSign) || (holdMin < Infinity && d >= holdMin * 2 && d - holdMin >= 6);
+      if (newSwipe || performance.now() > holdEnd) return release();
+      if (d > 0) holdMin = Math.min(holdMin, d);
       clearTimeout(holdTimer);
       holdTimer = window.setTimeout(release, 150);
     };
-    // Lands on card 1 and holds the page there while the flick dies out.
-    const catchAtDeck = () => {
-      armed = false; // caught: nothing more to do until back above the deck
-      setHeroWheel(false);
+    // Lands on card `target` and holds the page there.
+    const catchAt = (target: number, dir: number) => {
+      origin = null; // this gesture is done; the next one starts fresh
+      holdSign = dir; // 1: flicked down, -1: up
+      restP = target;
+      holdY = top + target * stepPx;
       if (!holding) {
         holding = true;
-        holdEnd = performance.now() + 2000;
+        holdMin = Infinity;
+        holdEnd = performance.now() + HOLD_MAX;
         root.style.overflow = "hidden";
         window.addEventListener("wheel", extendHold, { passive: true });
       }
-      window.scrollTo({ top, behavior: "instant" });
+      window.scrollTo({ top: holdY, behavior: "instant" });
       clearTimeout(holdTimer);
       holdTimer = window.setTimeout(release, 150);
     };
 
-    // Wheel and trackpad: catch the flick as it reaches card 1. While the
-    // page is above the deck, a wheel listener spots the step that would
-    // cross the deck's top (cancelling it when the browser allows) and
-    // holds the page on card 1. It's attached only while above the deck,
-    // so it never slows scrolling anywhere else.
-    let heroWheelOn = false;
-    const heroWheel = (e: WheelEvent) => {
-      if (navigating || reduced.matches || e.ctrlKey || e.deltaY <= 0) return;
-      const dy = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
-      if (window.scrollY + dy < top) return;
-      if (e.cancelable) e.preventDefault();
-      catchAtDeck();
+    const pNow = () => (window.scrollY - top) / stepPx; // unclamped
+    // Where the page last came to rest. A gesture starts from here: by the
+    // time a (passive) wheel event arrives the browser has already
+    // scrolled, so the current position is too late.
+    let restP = pNow();
+    // Only gestures that start in the hero (above the deck) are tracked.
+    const startGesture = (from: number) => {
+      origin = from < 0 && !navigating && !reduced.matches ? from : null;
     };
-    const setHeroWheel = (on: boolean) => {
-      if (on === heroWheelOn) return;
-      heroWheelOn = on;
-      if (on) window.addEventListener("wheel", heroWheel, { passive: false });
-      else window.removeEventListener("wheel", heroWheel);
-    };
-    setHeroWheel(above);
 
-    const lockCheck = () => {
-      lockQueued = false;
-      const y = window.scrollY;
-      if (y < top - 2) {
-        if (!above) setHeroWheel(true);
-        above = true;
-        armed = true;
-        gestureBreak = false;
-        return;
-      }
-      if (above) setHeroWheel(false);
-      if (!armed) {
-        above = false;
-        return;
-      }
-      const now = performance.now();
-      if (above) {
-        above = false;
-        leftAt = now;
-      }
-      if (navigating || reduced.matches || y <= top + 0.35 * stepPx) return;
-      armed = false;
-      const recent = now - leftAt < LOCK_MS;
-      if (recent || (!gestureBreak && !touching)) catchAtDeck();
+    const flickCheck = () => {
+      flickQueued = false;
+      if (origin === null || touching || navigating) return;
+      if (pNow() >= 0) catchAt(0, 1); // reached the deck: land on card 1
     };
     window.addEventListener(
       "scroll",
@@ -610,14 +593,37 @@ deckCss += `@supports (animation-timeline: view()){#projects{view-timeline: --de
         idleTimer = window.setTimeout(() => {
           // 700ms without scrolling: the gesture is over.
           navigating = false;
-          if (!above) armed = false;
-        }, LOCK_MS);
-        // Disarmed and inside or below the deck: nothing to do (scrollY is
-        // a cached value, no layout read).
-        if (!lockQueued && (armed || window.scrollY < top - 2)) {
-          lockQueued = true;
-          requestAnimationFrame(lockCheck);
+          origin = null;
+        }, 700);
+        if (holding) {
+          // Pinned: undo whatever is still scrolling (the browser's own
+          // wheel animation or momentum) and keep holding.
+          if (Math.abs(window.scrollY - holdY) > 1) window.scrollTo({ top: holdY, behavior: "instant" });
+          if (performance.now() > holdEnd) release();
+          else {
+            clearTimeout(holdTimer);
+            holdTimer = window.setTimeout(release, 150);
+          }
+          return;
         }
+        clearTimeout(restTimer);
+        restTimer = window.setTimeout(() => (restP = pNow()), 120);
+        if (origin !== null && !flickQueued) {
+          flickQueued = true;
+          requestAnimationFrame(flickCheck);
+        }
+      },
+      { passive: true },
+    );
+    window.addEventListener(
+      "wheel",
+      (e) => {
+        if (e.ctrlKey) return; // pinch zoom
+        const now = performance.now();
+        navigating = false;
+        // A pause of 200ms, or the first wheel after a catch: new gesture.
+        if (!holding && (origin === null || now - lastWheel > 200)) startGesture(restP);
+        lastWheel = now;
       },
       { passive: true },
     );
@@ -626,35 +632,41 @@ deckCss += `@supports (animation-timeline: view()){#projects{view-timeline: --de
       () => {
         touching = true;
         navigating = false;
+        origin = null;
+        if (holding) release(); // the user takes over
       },
       { passive: true },
     );
     const touchEnd = () => {
       touching = false;
-      if (!above) gestureBreak = true;
+      startGesture(pNow()); // momentum from here on stops at the next card
     };
     window.addEventListener("touchend", touchEnd, { passive: true });
     window.addEventListener("touchcancel", touchEnd, { passive: true });
+    // Keys, anchor links (nav, menu, "See My Projects") and hash changes
+    // scroll on their own: leave them alone.
     window.addEventListener(
-      "wheel",
+      "keydown",
       () => {
-        const now = performance.now();
-        if (now - lastWheel > 200 && !above) gestureBreak = true; // a pause: new gesture
-        lastWheel = now;
-        navigating = false;
+        origin = null;
+        if (holding) release();
       },
       { passive: true },
     );
-    // Anchor links (nav, menu, "See My Projects") and hash changes scroll on
-    // their own: leave them alone.
     document.addEventListener(
       "click",
       (e) => {
-        if ((e.target as Element | null)?.closest?.('a[href*="#"]')) navigating = true;
+        if ((e.target as Element | null)?.closest?.('a[href*="#"]')) {
+          navigating = true;
+          origin = null;
+        }
       },
       { capture: true, passive: true },
     );
-    window.addEventListener("hashchange", () => (navigating = true));
+    window.addEventListener("hashchange", () => {
+      navigating = true;
+      origin = null;
+    });
 
     // Videos only play while the deck is on screen.
     new IntersectionObserver(([entry]) => {
@@ -666,6 +678,7 @@ deckCss += `@supports (animation-timeline: view()){#projects{view-timeline: --de
     }).observe(section);
 
     measure();
+    restP = pNow(); // now that the deck is measured
     if (!sda) {
       // First fallback layout: every card once, then only the ones in play.
       const p = Math.min(Math.max((window.scrollY - top) / stepPx, 0), N - 1);
