@@ -70,6 +70,16 @@ export const site = {
     content: 0.9, // then the hero's text fades back in
   },
 
+  // ---- Projects deck motion ------------------------------------
+  // One flick = one card: the deck switches as soon as you have scrolled
+  // `threshold` of a screen past the current card, then plays a short CSS
+  // transition. Times in milliseconds.
+  projectsDeck: {
+    duration: 450, // card change
+    easing: "cubic-bezier(0.22, 1, 0.36, 1)", // card change curve
+    threshold: 0.25, // share of a screen to scroll before the card changes (0..0.5)
+  },
+
   // ---- Projects -----------------------------------------------
   // Shown as a stacked deck of large landscape cards, one per screen, in
   // this order: scrolling lifts the front card away to show the next.

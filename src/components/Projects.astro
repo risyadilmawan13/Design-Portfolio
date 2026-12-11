@@ -1,21 +1,32 @@
 ---
 // Projects: a stacked deck of large landscape cards. The section is N
-// screens tall with a sticky one-screen stage; scrolling lifts the front
-// card away and the next one, waiting just below it, comes forward.
+// screens tall with a sticky one-screen stage. One flick = one card: the
+// script works out which card is in front from the scroll position and
+// swaps state classes; the cards move with a short CSS transition
+// (projectsDeck in site.config.ts).
 // The hero's particle transition (WireObject.astro) pours onto the first
 // card's outline, then this deck fades in (html.pt-deck).
 import { site } from "../site.config";
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const src = (path: string) => (path.startsWith("/") ? base + path : path);
 const total = site.projects.length;
+const deck = site.projectsDeck;
+const state = (i: number) => (i === 0 ? "is-front" : i === 1 ? "is-next" : "is-later");
 ---
 
-<section id="projects" class="projects" aria-label="Projects" style={`--n:${total}`}>
+<section
+  id="projects"
+  class="projects"
+  aria-label="Projects"
+  style={`--n:${total};--deck-dur:${deck.duration}ms;--deck-ease:${deck.easing}`}
+  data-duration={deck.duration}
+  data-threshold={deck.threshold}
+>
   {/* One snap point per card, every screen height. */}
-  {site.projects.map((_, i) => <span class="snap" style={`top:${i * 100}vh`} aria-hidden="true"></span>)}
+  {site.projects.map((_, i) => <span class="snap" style={`top:${i * 100}svh`} aria-hidden="true"></span>)}
   <div class="stage">
     {site.projects.map((p, i) => (
-      <a class="card" href={p.href} style={`z-index:${total - i}`} data-index={i}>
+      <a class={`card ${state(i)}`} href={p.href} data-index={i}>
         <div class="thumb" aria-hidden="true">
           {p.thumbnail && /\.(mp4|webm)$/i.test(p.thumbnail) ? (
             <video src={src(p.thumbnail)} poster={p.poster ? src(p.poster) : undefined} muted loop playsinline preload="metadata"></video>
@@ -49,6 +60,7 @@ const total = site.projects.length;
             <path d="M4 24h38M28 10l14 14-14 14" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </div>
+        <span class="dim" aria-hidden="true"></span>
       </a>
     ))}
   </div>
@@ -57,10 +69,10 @@ const total = site.projects.length;
 <style>
   .projects {
     position: relative;
-    height: calc(var(--n) * 100vh);
+    height: calc(var(--n) * 100svh);
   }
-  /* Snap points, one per screen (snapping is on for screens at least
-     900 x 640, see global.css). */
+  /* Snap points, one per card, every screen height (proximity snapping,
+     see global.css). snap-stop: a flick can't skip past several cards. */
   .snap {
     position: absolute;
     left: 0;
@@ -72,7 +84,7 @@ const total = site.projects.length;
   .stage {
     position: sticky;
     top: 0;
-    height: 100vh;
+    height: 100svh;
     overflow: hidden;
   }
   /* With the particle transition on, the deck waits hidden until the
@@ -86,33 +98,92 @@ const total = site.projects.length;
     transition: opacity var(--pt-reveal, 0.6s) ease;
   }
 
+  /* Card states (set by the script, one class each): is-past (lifted
+     away), is-front, is-next (peeks out below, dimmed), is-later (waits
+     hidden behind the next one). Only transform and opacity animate;
+     visibility flips after the transition when a card hides, at once
+     when it shows, so hidden cards aren't drawn. */
   .card {
     position: absolute;
     left: 50%;
-    top: 15vh;
+    top: 15svh;
     width: min(86vw, 1200px);
-    height: 70vh;
+    height: 70svh;
     border-radius: clamp(28px, 5vw, 64px);
     overflow: hidden;
     isolation: isolate;
     background: #2c2c2c;
     color: #fff;
     text-decoration: none;
-    transform: translateX(-50%);
     transform-origin: 50% 50%;
-    will-change: transform;
-    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
+    transform: translate3d(-50%, 17svh, 0) scale(0.94);
+    transition:
+      transform var(--deck-dur) var(--deck-ease),
+      opacity var(--deck-dur) var(--deck-ease),
+      visibility 0s linear var(--deck-dur);
   }
-  /* Dims cards waiting behind the front one (--dim set from the script).
-     A black layer is cheaper to animate than a filter on the whole card. */
-  .card::after {
-    content: "";
+  .card.is-past {
+    z-index: 4; /* lifts away over the card coming forward */
+    transform: translate3d(-50%, -115%, 0);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .card.is-front,
+  .card.is-next {
+    visibility: visible;
+    will-change: transform;
+    transition:
+      transform var(--deck-dur) var(--deck-ease),
+      opacity var(--deck-dur) var(--deck-ease),
+      visibility 0s;
+  }
+  .card.is-front {
+    z-index: 3;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+  .card.is-next {
+    z-index: 2;
+  }
+  .card.is-later {
+    z-index: 1;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  /* Darkens cards waiting behind the front one. */
+  .dim {
     position: absolute;
     inset: 0;
     z-index: 1;
     background: #000;
-    opacity: var(--dim, 0);
+    opacity: 0.65;
     pointer-events: none;
+    transition: opacity var(--deck-dur) var(--deck-ease);
+  }
+  .is-front .dim {
+    opacity: 0;
+  }
+  /* Page load mid-deck: jump straight to the right card. */
+  .projects.instant .card,
+  .projects.instant .dim {
+    transition: none;
+  }
+  /* Reduced motion: cards don't move, they swap with a quick fade. */
+  @media (prefers-reduced-motion: reduce) {
+    .card.is-past {
+      transform: translate3d(-50%, 0, 0) scale(1);
+    }
+    .card {
+      transition: opacity 150ms linear, visibility 0s linear 150ms !important;
+    }
+    .card.is-front,
+    .card.is-next {
+      transition: opacity 150ms linear, visibility 0s !important;
+    }
+    .dim {
+      transition: opacity 150ms linear !important;
+    }
   }
 
   /* Thumbnail fills the card. */
@@ -262,65 +333,155 @@ const total = site.projects.length;
 </style>
 
 <script>
-  // Deck layout from scroll. p: how many screens into the section,
-  // 0..N-1. For card i, l = p - i: the current card (l > 0) lifts away;
-  // cards still to come (l <= 0) wait behind it, only the next one
-  // peeking out below. Only the front card's video plays.
+  // One flick = one card. On scroll this only works out which card is in
+  // front (with hysteresis, so it switches as soon as a flick starts, not
+  // when the snap settles) and, when that changes, swaps state classes.
+  // CSS does the motion. Nothing is measured or styled per scroll frame.
   const section = document.querySelector<HTMLElement>("#projects");
   const cards = [...(section?.querySelectorAll<HTMLElement>(".card") ?? [])];
+  const snaps = [...(section?.querySelectorAll<HTMLElement>(".snap") ?? [])];
 
   if (section && cards.length) {
     const N = cards.length;
+    const T = Number(section.dataset.threshold) || 0.25;
+    const DUR = Number(section.dataset.duration) || 450;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const videos = cards.map((card) => card.querySelector("video"));
-    let top = 0; // section's page offset; measured on load and resize only
+    const STATES = ["is-past", "is-front", "is-next", "is-later"];
+
+    // Measured on load and resize only. unit: one card's worth of scroll
+    // (the gap between snap markers, 100svh), so it doesn't change when
+    // the iOS address bar shows or hides.
+    let top = 0;
+    let unit = window.innerHeight;
     const measure = () => {
       top = section.getBoundingClientRect().top + window.scrollY;
+      unit = snaps.length > 1 ? snaps[1].offsetTop - snaps[0].offsetTop : window.innerHeight;
+      if (unit <= 0) unit = window.innerHeight;
     };
-    let queued = false;
-    const layout = () => {
-      queued = false;
-      const p = Math.min(Math.max((window.scrollY - top) / window.innerHeight, 0), N - 1);
-      const front = Math.round(p);
-      videos.forEach((v, i) => {
-        if (!v) return;
-        if (i === front) {
-          if (v.paused) v.play().catch(() => {});
-        } else if (!v.paused) v.pause();
-      });
+
+    let index = -1;
+    let pending = -1; // card a key press is scrolling to
+    let inView = false;
+    let playTimer = 0;
+
+    const playFront = () => {
+      clearTimeout(playTimer);
+      const v = videos[index];
+      if (!v || !inView) return;
+      const i = index;
+      // Start only once the card has arrived, so nothing decodes video
+      // while it moves.
+      playTimer = window.setTimeout(() => {
+        if (i === index && inView && v.paused) v.play().catch(() => {});
+      }, reduced.matches ? 150 : DUR);
+    };
+
+    const apply = (next: number) => {
+      index = next;
       cards.forEach((card, i) => {
-        const l = p - i;
-        let ty = 0, s = 1, b = 1, o = 1;
-        if (l > 0) {
-          ty = -l * 110;
-        } else {
-          const k = Math.min(-l, 1);
-          s = 1 - 0.06 * k;
-          ty = k * 17;
-          b = 1 - 0.65 * k;
-          o = -l > 1 ? Math.max(0, 2 + l) : 1; // further back: fade out
+        const s = i < next ? "is-past" : i === next ? "is-front" : i === next + 1 ? "is-next" : "is-later";
+        if (!card.classList.contains(s)) {
+          card.classList.remove(...STATES);
+          card.classList.add(s);
         }
-        card.style.transform = `translateX(-50%) translateY(${ty}vh) scale(${s})`;
-        card.style.setProperty("--dim", (1 - b).toFixed(3));
-        card.style.opacity = String(o);
-        card.style.visibility = o <= 0 ? "hidden" : "";
       });
+      videos.forEach((v, i) => {
+        if (v && i !== next && !v.paused) v.pause(); // leaves the front: pause now
+      });
+      playFront();
+    };
+
+    // p: how many cards into the deck. Scrolling down moves on once p is
+    // T past the current card; scrolling up moves back once p is T before
+    // it. Only the rule for the scroll direction runs: the two ranges
+    // overlap (0 to 1 at p > 0.25, 1 to 0 at p < 0.75), so checking both
+    // would flip the card back and forth in between. dir 0 (load,
+    // resize): nearest card.
+    let lastY = window.scrollY;
+    const indexFor = (from: number, dir: number) => {
+      const p = (window.scrollY - top) / unit;
+      if (!dir || from < 0) return Math.min(Math.max(Math.round(p), 0), N - 1);
+      let i = from;
+      if (dir > 0) while (i < N - 1 && p > i + T) i++;
+      else while (i > 0 && p < i - T) i--;
+      return i;
+    };
+
+    let queued = false;
+    let dirty = false; // load or resize: snap to the nearest card
+    const update = () => {
+      queued = false;
+      const y = window.scrollY;
+      const dir = dirty ? 0 : Math.sign(y - lastY);
+      lastY = y;
+      dirty = false;
+      const i = indexFor(index, dir);
+      if (i !== index) apply(i);
     };
     const queue = () => {
       if (!queued) {
         queued = true;
-        requestAnimationFrame(layout);
+        requestAnimationFrame(update);
       }
     };
+
+    let resizeTimer = 0;
     window.addEventListener("scroll", queue, { passive: true });
+    const settle = () => (pending = -1);
+    window.addEventListener("scrollend", settle);
+    window.addEventListener("wheel", settle, { passive: true });
+    window.addEventListener("touchstart", settle, { passive: true });
     window.addEventListener("resize", () => {
-      measure();
-      queue();
+      clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => {
+        measure();
+        dirty = true;
+        queue();
+      }, 150);
     });
     window.addEventListener("load", () => {
       measure(); // fonts and images may have moved the section
+      dirty = true;
       queue();
     });
+
+    // Videos only play while the deck is on screen.
+    new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      if (inView) playFront();
+      else {
+        clearTimeout(playTimer);
+        videos.forEach((v) => v && !v.paused && v.pause());
+      }
+    }).observe(section);
+
+    // Keyboard: arrows, Page Up/Down and Space move one card while the
+    // deck is in view. Before the first card and past the last one the
+    // keys scroll the page as usual.
+    window.addEventListener("keydown", (e) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|SUMMARY|VIDEO)$/.test(t.tagName))) return;
+      let dir = 0;
+      if (e.key === "ArrowDown" || e.key === "PageDown" || (e.key === " " && !e.shiftKey)) dir = 1;
+      else if (e.key === "ArrowUp" || e.key === "PageUp" || (e.key === " " && e.shiftKey)) dir = -1;
+      if (!dir) return;
+      const p = (window.scrollY - top) / unit;
+      if (p < -0.05 || p > N - 1 + 0.05) return; // deck not in view
+      // Quick repeated presses count from the card already on its way.
+      const base = pending >= 0 && Math.abs(p - pending) > 0.02 ? pending : index;
+      const target = base + dir;
+      if (target < 0 || target > N - 1) return;
+      e.preventDefault();
+      pending = target;
+      window.scrollTo({ top: top + target * unit, behavior: reduced.matches ? "auto" : "smooth" });
+    });
+
+    // First layout without transitions (the page may load mid-deck).
     measure();
-    layout();
+    section.classList.add("instant");
+    apply(indexFor(-1, 0));
+    requestAnimationFrame(() => requestAnimationFrame(() => section.classList.remove("instant")));
   }
 </script>

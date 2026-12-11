@@ -20,12 +20,11 @@ html {
   scroll-padding-top: 0;
 }
 
-/* Scroll snapping: every full-screen section locks into place.
-   Only on screens tall and wide enough for a section to fit. */
-@media (min-width: 900px) and (min-height: 640px) {
-  html {
-    scroll-snap-type: y mandatory;
-  }
+/* Scroll snapping: full-screen sections and each project card settle
+   into place when a scroll ends near them. Proximity, not mandatory, so
+   the deck responds at once and tall sections scroll freely. */
+html {
+  scroll-snap-type: y proximity;
 }
 
 body {
