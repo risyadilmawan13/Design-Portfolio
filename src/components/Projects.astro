@@ -159,6 +159,14 @@ deckCss += `@supports (animation-timeline: view()){#projects{view-timeline: --de
   .snap.first {
     scroll-snap-stop: always;
   }
+  /* Touch screens: once inside the deck, the settle in the script lines
+     the cards up; the first marker would pull small scrolls back to card
+     1. It's back on as soon as the page is above the deck again. */
+  @media (pointer: coarse) {
+    .projects.in-deck .snap.first {
+      scroll-snap-align: none;
+    }
+  }
   @media not ((min-width: 900px) and (min-height: 640px)) {
     .snap:not(.first) {
       scroll-snap-align: none;
@@ -468,8 +476,15 @@ deckCss += `@supports (animation-timeline: view()){#projects{view-timeline: --de
 
     // ---- Scroll ------------------------------------------------------
     let queued = false;
+    // in-deck: the page is at or past the deck's top. On touch screens it
+    // turns off the first card's snap marker (see the CSS), which is only
+    // there to stop a flick from the hero and would otherwise fight the
+    // settle between cards 1 and 2.
+    let inDeck: boolean | null = null;
     const update = () => {
       queued = false;
+      const now = window.scrollY >= top - 2;
+      if (now !== inDeck) section.classList.toggle("in-deck", (inDeck = now));
       const p = Math.min(Math.max((window.scrollY - top) / stepPx, 0), N - 1);
       const f = Math.round(p);
       if (f !== front) setFront(f);
@@ -667,6 +682,70 @@ deckCss += `@supports (animation-timeline: view()){#projects{view-timeline: --de
       navigating = true;
       origin = null;
     });
+
+    // ---- Settle: never rest between two cards (touch) ----------------
+    // On touch screens a small scroll can leave the deck half-way between
+    // two cards. Once scrolling has fully ended (momentum included) inside
+    // the deck, finish the move in the direction it went: 12% of a card
+    // or more goes on to the next card, less springs back. A flick past
+    // several cards settles on the next card in its direction. Touching,
+    // the wheel or a key cancels a running settle. Desktop keeps proximity
+    // snapping on the card markers instead.
+    const SETTLE_MIN = 0.12; // share of a card that counts as a move
+    const coarse = window.matchMedia("(pointer: coarse)");
+    let settled: number | null = null; // card the deck last settled on
+    let settleFrom: number | null = null; // to restore if cancelled
+    let settling = false;
+    let endTimer = 0;
+
+    const settle = () => {
+      if (!coarse.matches || touching || holding || navigating) return;
+      const y = window.scrollY;
+      if (y < top - 1 || y > top + (N - 1) * stepPx + 1) {
+        settled = null; // outside the deck: hero or About
+        settling = false;
+        return;
+      }
+      const p = (y - top) / stepPx;
+      const i = settled ?? Math.round(p);
+      const d = p - i;
+      let target = i;
+      if (d >= SETTLE_MIN) target = d <= 1 ? i + 1 : Math.ceil(p - 1e-6);
+      else if (d <= -SETTLE_MIN) target = d >= -1 ? i - 1 : Math.floor(p + 1e-6);
+      target = Math.min(Math.max(target, 0), N - 1);
+      const targetY = top + target * stepPx;
+      if (Math.abs(y - targetY) <= 2) {
+        settled = target;
+        settling = false;
+        return;
+      }
+      settleFrom = settled;
+      settled = target;
+      settling = true;
+      window.scrollTo({ top: targetY, behavior: reduced.matches ? "instant" : "smooth" });
+    };
+    const cancelSettle = () => {
+      if (!settling) return;
+      settling = false;
+      settled = settleFrom;
+      window.scrollTo({ top: window.scrollY, behavior: "instant" }); // stops the smooth scroll
+    };
+
+    // "Scrolling fully ended": scrollend where supported (fires after
+    // momentum), else 120ms without scroll events and no finger down.
+    if ("onscrollend" in window) {
+      window.addEventListener("scrollend", settle, { passive: true });
+    } else {
+      const waitEnd = () => {
+        clearTimeout(endTimer);
+        endTimer = window.setTimeout(settle, 120);
+      };
+      window.addEventListener("scroll", waitEnd, { passive: true });
+      window.addEventListener("touchend", waitEnd, { passive: true });
+    }
+    window.addEventListener("touchstart", cancelSettle, { passive: true });
+    window.addEventListener("wheel", cancelSettle, { passive: true });
+    window.addEventListener("keydown", cancelSettle, { passive: true });
 
     // Videos only play while the deck is on screen.
     new IntersectionObserver(([entry]) => {
