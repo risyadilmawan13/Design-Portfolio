@@ -71,13 +71,14 @@ export const site = {
   },
 
   // ---- Projects deck motion ------------------------------------
-  // One flick = one card: the deck switches as soon as you have scrolled
-  // `threshold` of a screen past the current card, then plays a short CSS
-  // transition. Times in milliseconds.
+  // The cards follow the scroll: the front card lifts away while the next
+  // one comes forward. Offsets in svh (a share of the screen height).
   projectsDeck: {
-    duration: 450, // card change
-    easing: "cubic-bezier(0.22, 1, 0.36, 1)", // card change curve
-    threshold: 0.25, // share of a screen to scroll before the card changes (0..0.5)
+    step: 0.7, // scroll per card, in screen heights
+    nextOffset: 17, // how far below the front card the next one waits (svh)
+    nextScale: 0.94, // the next card's size
+    pastOffset: -115, // where the front card lifts to (svh)
+    dim: 0.65, // how dark the cards waiting behind are (0..1)
   },
 
   // ---- Projects -----------------------------------------------
