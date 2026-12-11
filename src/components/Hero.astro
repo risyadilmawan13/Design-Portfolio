@@ -111,8 +111,8 @@ const { hero } = site;
     opacity: 0.6;
     transition-duration: 0.35s;
   }
-  /* The box the blobs live in: a wide band around the wireframe object.
-     The script sizes it to the object (2.2x its width, its full height);
+  /* The box the blobs live in: a square around the wireframe object.
+     The script sizes it to the object (1.6x its larger side);
      these values are the fallback. Blobs that drift out are clipped; the
      mask fades the box's edges. (No blur filter: re-blurring the moving
      blobs every frame was the costliest thing on the page.) */
@@ -124,12 +124,10 @@ const { hero } = site;
     height: 40%;
     overflow: hidden;
     scale: 1.35; /* stands in for the spread the old blur gave */
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 25%, #000 75%, transparent),
-      linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent);
-    -webkit-mask-composite: source-in;
-    mask-image: linear-gradient(to right, transparent, #000 25%, #000 75%, transparent),
-      linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent);
-    mask-composite: intersect;
+    /* One circular fade. (Two crossed linear fades multiplied together
+       pinched the corners inward, so the glow looked concave.) */
+    -webkit-mask-image: radial-gradient(circle closest-side, #000 45%, transparent);
+    mask-image: radial-gradient(circle closest-side, #000 45%, transparent);
     transition: transform 1.2s var(--ease);
   }
   .glow.surge .field {
@@ -143,9 +141,9 @@ const { hero } = site;
     background: radial-gradient(closest-side, var(--c) 0%, color-mix(in srgb, var(--c) 55%, transparent) 40%, transparent 100%);
     animation: var(--path) var(--t) ease-in-out infinite alternate;
   }
-  .b1 { --c: var(--glow-a); --path: lava1; --t: 19s; width: 65%; height: 60%; left: 0%; top: 5%; }
+  .b1 { --c: var(--glow-a); --path: lava1; --t: 19s; width: 60%; height: 60%; left: 0%; top: 5%; }
   .b2 { --c: color-mix(in srgb, var(--glow-b) 80%, transparent); --path: lava2; --t: 23s; width: 50%; height: 70%; left: 50%; top: 0%; }
-  .b3 { --c: var(--glow-a); --path: lava3; --t: 27s; width: 60%; height: 50%; left: 30%; top: 35%; }
+  .b3 { --c: var(--glow-a); --path: lava3; --t: 27s; width: 50%; height: 50%; left: 30%; top: 35%; }
   .b4 { --c: color-mix(in srgb, var(--glow-b) 65%, transparent); --path: lava4; --t: 31s; width: 45%; height: 60%; left: 10%; top: 40%; }
   /* Each blob rises, falls and stretches on its own slow loop. */
   @keyframes lava1 {
@@ -172,7 +170,7 @@ const { hero } = site;
     content: "";
     position: absolute;
     inset: 0;
-    opacity: 0.07;
+    opacity: 0.12;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 
@@ -426,8 +424,9 @@ const { hero } = site;
     // up, then settle back to their slow drift.
     const glow = document.querySelector<HTMLElement>(".hero .glow");
 
-    // Keep the blobs' box centred on the wireframe object: 2.2x its width
-    // (never wider than the hero) and as tall as the object.
+    // Keep the blobs' box centred on the wireframe object: a square 1.6x
+    // the object's larger side (never wider than the hero), so the glow
+    // reads round rather than a squashed oval.
     const field = glow?.querySelector<HTMLElement>(".field");
     const object = document.querySelector<HTMLElement>(".hero .wire-object");
     const hero = document.querySelector<HTMLElement>(".hero");
@@ -435,12 +434,13 @@ const { hero } = site;
       const place = () => {
         const h = hero.getBoundingClientRect();
         const o = object.getBoundingClientRect();
-        const width = Math.min(o.width * 2.2, h.width - 32);
+        const size = Math.min(Math.max(o.width, o.height) * 1.6, h.width - 32);
         const cx = o.left - h.left + o.width / 2;
-        field.style.left = `${cx - width / 2}px`;
-        field.style.top = `${o.top - h.top}px`;
-        field.style.width = `${width}px`;
-        field.style.height = `${o.height}px`;
+        const cy = o.top - h.top + o.height / 2;
+        field.style.left = `${cx - size / 2}px`;
+        field.style.top = `${cy - size / 2}px`;
+        field.style.width = `${size}px`;
+        field.style.height = `${size}px`;
       };
       place();
       new ResizeObserver(place).observe(hero);
