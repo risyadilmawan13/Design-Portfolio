@@ -69,20 +69,22 @@ export const site = {
     content: 0.9, // then the hero's text fades back in
   },
 
-  // ---- Projects deck motion ------------------------------------
-  // The cards follow the scroll: the front card lifts away while the next
-  // one comes forward. Offsets in svh (a share of the screen height).
-  projectsDeck: {
-    step: 0.7, // scroll per card, in screen heights
-    nextOffset: 17, // how far below the front card the next one waits (svh)
-    nextScale: 0.94, // the next card's size
-    pastOffset: -115, // where the front card lifts to (svh)
-    dim: 0.65, // how dark the cards waiting behind are (0..1)
+  // ---- Projects stack ------------------------------------------
+  // Each project card pins at the same spot near the top while the next
+  // one slides up over it: the incoming card starts tilted back and
+  // flattens as it arrives; the card underneath shrinks and darkens.
+  // Sizes in svh (a share of the screen height).
+  projectsStack: {
+    top: 12, // where the cards pin, from the top of the screen (svh)
+    gap: 18, // scroll between one card pinning and the next (svh)
+    tilt: 28, // how far an incoming card leans back (degrees)
+    shrink: 0.92, // size of the card underneath once covered
+    dim: 0.55, // how dark the card underneath gets (0..1)
   },
 
   // ---- Projects -----------------------------------------------
-  // Shown as a stacked deck of large landscape cards, one per screen, in
-  // this order: scrolling lifts the front card away to show the next.
+  // Shown as a stack of large landscape cards, in this order: each one
+  // pins near the top and the next slides up over it.
   // thumbnail: an image or .mp4 in /public/images/, landscape about 16:9
   //   (2400 x 1400 px), cropped to fill the card. Keep the top and bottom
   //   calm: the year, number and title sit on top of them.

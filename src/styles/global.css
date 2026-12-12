@@ -18,21 +18,18 @@ html {
   background: var(--bg);
   scroll-behavior: smooth;
   scroll-padding-top: 0;
-  /* Keeps the scrollbar's space while the projects deck briefly hides
-     overflow to stop a flick on card 1 (no layout shift). */
-  scrollbar-gutter: stable;
 }
 
-/* Scroll snapping: full-screen sections and each project card settle
-   into place when a scroll ends near them. Proximity, not mandatory, so
-   nothing traps the wheel. On every screen size, so the first project
-   card's snap-stop (Projects.astro) catches a flick from the hero. */
+/* Scroll snapping: full-screen sections and project card 1 settle into
+   place when a scroll ends near them. Proximity, not mandatory, so
+   nothing traps the wheel. On every screen size, so the snap-stop at the
+   start of the project stack (Projects.astro) catches a flick from the
+   hero. The rest of the stack has no snap points. */
 html {
   scroll-snap-type: y proximity;
 }
-/* Phones and small screens: only the hero and the first project card
-   snap; everything else (About, Contact, the rest of the deck) scrolls
-   freely. */
+/* Phones and small screens: only the hero and project card 1 snap;
+   everything else (About, Contact) scrolls freely. */
 @media not ((min-width: 900px) and (min-height: 640px)) {
   .screen:not(.hero) {
     scroll-snap-align: none;

@@ -462,7 +462,7 @@ import { site } from "../site.config";
     // The card's box and radius are cached: they're re-measured only after a
     // scroll or resize (the card only moves then), and the outline is only
     // rebuilt when the box actually changed.
-    const card = () => document.querySelector<HTMLElement>("#projects .card");
+    const card = () => document.querySelector<HTMLElement>("#projects .card .inner"); // card 1's visible box
     let cardDirty = true, radius = -1;
     let cardBox = { X: NaN, Y: NaN, w: 0, h: 0 };
     let outlineIn: Float32Array | null = null; // buffer that holds the current outline
