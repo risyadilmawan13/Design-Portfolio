@@ -107,6 +107,11 @@ const stackCss =
      section's top (the hero transition's own tidy-up scrolls there). */
   .projects {
     padding-top: var(--stack-top);
+    /* A tilted card's near edge projects wider than the screen; without
+       this the page gets wider than a phone and can be pinch-zoomed out.
+       clip, not hidden: it doesn't make a scroll container, so the cards
+       still stick. */
+    overflow-x: clip;
   }
   .stack {
     position: relative;
