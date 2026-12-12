@@ -48,8 +48,7 @@ export const site = {
     autoShuffle: 3,
     // Each item is one line.
     intro: [
-      "8+ years of shipping fintech and e-commerce products.",
-      "Currently working for Indodana, #1 financial service & BNPL app in Indonesia.",
+      "8+ years of shipping fintech and e-commerce products. Currently working for Indodana, #1 Financial service & BNPL app in Indonesia."
     ],
     cta: { label: "See My Projects", href: "#projects" },
     object: true, // the rotating wireframe object; false to hide
@@ -100,7 +99,6 @@ export const site = {
       company: "Indodana",
       thumbnail: "/images/convert-tenure/hero.webp",
       summary: "Letting PayLater users stretch a bill into smaller installments.",
-      result: "~IDR 145M added revenue · ~2% shift to longer tenures",
       href: "#",
     },
     {
@@ -110,7 +108,6 @@ export const site = {
       thumbnail: "/images/proj-2/hero-loop.mp4",
       poster: "/images/proj-2/hero-loop-poster.webp",
       summary: "How far can e-commerce urgency tactics go in lending?",
-      result: "~1% higher disbursement · ~IDR 4.0B more disbursed",
       href: "#",
     },
     {
@@ -120,7 +117,6 @@ export const site = {
       thumbnail: "/images/convert-tenure/indodana_tilt_loop.mp4",
       poster: "/images/convert-tenure/indodana_tilt_loop-poster.webp",
       summary: "Letting HR teams manage staff insurance themselves.",
-      result: "35% of clients adopted it in 3 months",
       href: "#",
     },
     {
@@ -130,7 +126,6 @@ export const site = {
       thumbnail: "/images/convert-tenure/indodana_tilt_loop.mp4",
       poster: "/images/convert-tenure/indodana_tilt_loop-poster.webp",
       summary: "Bringing in-store merchandising online.",
-      result: "5% lower bounce · 12% more private-label sales",
       href: "#",
     },
   ] as {

@@ -9,6 +9,28 @@
         "dev"
       ],
       "port": 4321
+    },
+    {
+      "name": "astro-dev-lan",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--host"
+      ],
+      "port": 4321
+    },
+    {
+      "name": "remotion-studio",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/muhamad.lmawan/Projects/my-video",
+        "run",
+        "dev"
+      ],
+      "port": 3000
     }
   ]
 }
