@@ -75,7 +75,10 @@ export const site = {
   // flattens as it arrives; the card underneath shrinks and darkens.
   // Sizes in svh (a share of the screen height).
   projectsStack: {
-    top: 12, // where the cards pin, from the top of the screen (svh)
+    top: 15, // where the cards pin, from the top of the screen (svh)
+    height: 70, // card height (svh)
+    topPhone: 10, // the same two on screens under 900px wide
+    heightPhone: 80,
     gap: 18, // scroll between one card pinning and the next (svh)
     tilt: 28, // how far an incoming card leans back (degrees)
     shrink: 0.92, // size of the card underneath once covered
@@ -83,51 +86,54 @@ export const site = {
   },
 
   // ---- Projects -----------------------------------------------
-  // Shown as a stack of large landscape cards, in this order: each one
-  // pins near the top and the next slides up over it.
-  // thumbnail: an image or .mp4 in /public/images/, landscape about 16:9
-  //   (2400 x 1400 px), cropped to fill the card. Keep the top and bottom
-  //   calm: the year, number and title sit on top of them.
+  // Shown as a stack of large landscape cards, in this order: each one pins near the top and the next slides up over it. Each card is split: the thumbnail on the left half (the top on phones), the text on a grey panel beside it.
+  // thumbnail: an image or .mp4 in /public/images/, cropped to fill its
+  //   half of the card: about 4:5 on computers, 4:5 on phones too, so
+  //   keep the subject in the middle (around 1200 x 1500 px).
   //   Leave empty ("") to show a plain card until you add one.
-  // poster: for a video thumbnail, a still of its first frame (WebP),
-  //   shown until the video plays. Optional.
-  // summary + result: revealed under the title when someone hovers the
-  //   card (always shown on phones). Leave either empty ("") to hide it.
+  // poster: for a video thumbnail, a still of its first frame (WebP),shown until the video plays. Optional.
+  // summary: a line under the title. Leave empty ("") to hide it.
+  // result: the outcome in green under the summary; a list (["+18% conversion", "-5% bounce"]) is shown with dots between. Optional.
+  // background: the text panel's colour (e.g. "#1f5f3a"). Optional: left out, it's matched to the thumbnail's edge so the two run together.
   // href: where the card links (the case study page, once we build it).
   projects: [
     {
       year: "2024",
       title: "Convert Tenure",
       company: "Indodana",
-      thumbnail: "/images/convert-tenure/hero.webp",
+      thumbnail: "/images/convert-tenure/Hero-test.png",
       summary: "Letting PayLater users stretch a bill into smaller installments.",
-      href: "#",
-    },
-    {
-      year: "2025",
-      title: "Pricing & Urgency Experiment",
-      company: "Indodana",
-      thumbnail: "/images/proj-2/hero-loop.mp4",
-      poster: "/images/proj-2/hero-loop-poster.webp",
-      summary: "How far can e-commerce urgency tactics go in lending?",
+      result: ["[Result]", "[Result]"], // mock, as in the Figma wireframe: replace with real outcomes
       href: "#",
     },
     {
       year: "2025",
       title: "Gamifying Blibli Tiket PayLater Registration",
       company: "Indodana",
-      thumbnail: "/images/proj-3/hero-loop.mp4",
-      poster: "/images/proj-3/hero-loop-poster.webp",
+      thumbnail: "/images/btpl-gamification/hero-loop.mp4",
+      poster: "/images/btpl-gamification/hero-loop-poster.webp",
       summary: "Increase registration rate through time-limited gamification.",
+      result: ["[Result]", "[Result]"], // mock, as in the Figma wireframe: replace with real outcomes
       href: "#",
     },
     {
-      year: "2020",
-      title: "Product Card Revamp",
-      company: "Dekoruma",
-      thumbnail: "/images/proj-4/hero-loop.mp4",
-      poster: "/images/proj-4/hero-loop-poster.webp",
-      summary: "Bringing in-store merchandising online.",
+      year: "2025",
+      title: "Pricing & Urgency Experiment",
+      company: "Indodana",
+      thumbnail: "/images/pricing-urgency/hero-loop.mp4",
+      poster: "/images/pricing-urgency/hero-loop-poster.webp",
+      summary: "How far can e-commerce urgency tactics go in lending?",
+      result: ["[Result]", "[Result]"], // mock, as in the Figma wireframe: replace with real outcomes
+      href: "#",
+    },
+    {
+      year: "2024",
+      title: "B2B Employee Benefit (EB) Portal",
+      company: "Cermati Protect",
+      thumbnail: "/images/EB Portal/hero.webp",
+      poster: "/images/EB Portal/hero.webp",
+      summary: "Letting HR teams manage staff insurance themselves.",
+      result: ["[Result]", "[Result]"], // mock, as in the Figma wireframe: replace with real outcomes
       href: "#",
     },
   ] as {
@@ -136,8 +142,9 @@ export const site = {
     company: string;
     thumbnail: string;
     poster?: string;
+    background?: string;
     summary: string;
-    result: string;
+    result?: string | string[];
     href: string;
   }[],
 
