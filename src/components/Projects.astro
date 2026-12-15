@@ -165,6 +165,12 @@ const stackCss =
   .projects.in-stack .stack-start {
     scroll-snap-align: none;
   }
+  /* Safari treats proximity snapping like mandatory: with card 1's
+     marker off it pulled the page to the next snap point (About). So
+     inside the stack and below it, no snapping at all. */
+  :global(html:has(#projects.in-stack)) {
+    scroll-snap-type: none;
+  }
 
   .card {
     position: sticky;
@@ -208,16 +214,20 @@ const stackCss =
       grid-template-rows: minmax(0, calc(var(--card-w) * 1.25)) auto;
     }
   }
-  /* Short phones (e.g. 375 x 667): no room for a 4:5 thumbnail and the
-     text, so the thumbnail takes what the text leaves and the media is
-     shown whole (contain) instead of cropped. */
+  /* Short phones (e.g. 375 x 667, or an iPhone in Safari with its
+     bars): no room for a 4:5 thumbnail and the text, so the thumbnail
+     takes what the text leaves. The media still fills it (cover),
+     cropped top and bottom: keep the subject in the middle. */
   @media (max-width: 899px) and (max-height: 740px) {
     .inner {
       grid-template-rows: minmax(0, 1fr) auto;
     }
-    .inner .thumb img,
-    .inner .thumb video {
-      object-fit: contain;
+    /* Smaller title and padding: more height for the thumbnail, so less crop. */
+    .inner .info {
+      padding: 18px 20px 20px;
+    }
+    .inner h2 {
+      font-size: clamp(22px, 6.4vw, 30px);
     }
   }
   /* Darkens the card once the next one covers it. */
