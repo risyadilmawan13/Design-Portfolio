@@ -95,26 +95,27 @@ export const site = {
   // summary: a line under the title. Leave empty ("") to hide it.
   // result: the outcome in green under the summary; a list (["+18% conversion", "-5% bounce"]) is shown with dots between. Optional.
   // background: the text panel's colour (e.g. "#1f5f3a"). Optional: left out, it's matched to the thumbnail's edge so the two run together.
-  // href: where the card links (the case study page, once we build it).
+  // href: where the card links. A case study page is a Markdown file in
+  //   src/case-studies/ (one per project), shown at /work/<file name>/.
   projects: [
     {
       year: "2024",
       title: "Convert Tenure",
       company: "Indodana",
-      thumbnail: "/images/convert-tenure/Hero-test.png",
+      thumbnail: "/images/convert-tenure/hero.webp",
       summary: "Letting PayLater users stretch a bill into smaller installments.",
       result: ["[Result]", "[Result]"], // mock, as in the Figma wireframe: replace with real outcomes
       href: "#",
     },
     {
-      year: "2025",
+      year: "2026",
       title: "Gamifying Blibli Tiket PayLater Registration",
       company: "Indodana",
       thumbnail: "/images/btpl-gamification/hero-loop.mp4",
       poster: "/images/btpl-gamification/hero-loop-poster.webp",
-      summary: "Increase registration rate through time-limited gamification.",
-      result: ["[Result]", "[Result]"], // mock, as in the Figma wireframe: replace with real outcomes
-      href: "#",
+      summary: "Increase registration rate through time-bound rewards.",
+      result: ["+36% completed applications", "+29% submission rate"],
+      href: "/work/btpl-gamification/",
     },
     {
       year: "2025",
@@ -188,3 +189,4 @@ export const site = {
 };
 
 export type Site = typeof site;
+

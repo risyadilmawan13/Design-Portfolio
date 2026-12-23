@@ -1,0 +1,533 @@
+---
+// A case study page, one per Markdown file in src/case-studies/ (the
+// file name is the URL: /work/<name>/). Reads like an article: one
+// narrow text column, images wider than the text, big numbers for
+// results. The cover is the card's thumbnail of the project whose href
+// points here. How to write the Markdown: see the note in each file.
+import Base from "../../layouts/Base.astro";
+import Contact from "../../components/Contact.astro";
+import { site } from "../../site.config";
+
+type Stat = { value: string; label: string };
+type Frontmatter = {
+  kicker: string;
+  title: string;
+  dek: string;
+  date: string;
+  facts: { label: string; value: string }[];
+  glance: Stat[];
+  glanceNote?: string;
+};
+type Entry = { frontmatter: Frontmatter; Content: any; rawContent: () => string };
+
+export function getStaticPaths() {
+  const files = import.meta.glob<Entry>("../../case-studies/*.md", { eager: true });
+  return Object.entries(files).map(([path, entry]) => {
+    const slug = path.split("/").pop()!.replace(/\.md$/, "");
+    const project = site.projects.find((p) => p.href.replace(/\/$/, "") === `/work/${slug}`);
+    return { params: { slug }, props: { entry, project } };
+  });
+}
+
+const { entry, project } = Astro.props as { entry: Entry; project?: (typeof site.projects)[number] };
+const cs = entry.frontmatter;
+const { Content } = entry;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const src = (path: string) => (path.startsWith("/") ? base + path : path);
+const isVideo = project ? /\.(mp4|webm)$/i.test(project.thumbnail) : false;
+// Reading time at ~230 words a minute.
+const minutes = Math.max(1, Math.round(entry.rawContent().split(/\s+/).length / 230));
+---
+
+<Base title={`${cs.title} — ${site.name}`} description={cs.dek}>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="bar">
+    <a class="back draw" href={`${base}/#projects`}>← All projects</a>
+  </header>
+
+  <main id="main" class="article">
+    <header class="head col">
+      <p class="kicker"><i class="badge" aria-hidden="true"></i>{cs.kicker}</p>
+      <h1>{cs.title}</h1>
+      <p class="dek">{cs.dek}</p>
+    </header>
+
+    {project?.thumbnail && (
+      <figure class="cover">
+        {isVideo ? (
+          <video src={src(project.thumbnail)} poster={project.poster ? src(project.poster) : undefined} muted loop playsinline autoplay aria-label={project.title}></video>
+        ) : (
+          <img src={src(project.thumbnail)} alt={project.title} />
+        )}
+      </figure>
+    )}
+
+    {cs.facts?.length > 0 && (
+      <dl class="facts wide">
+        {cs.facts.map((f) => (
+          <div><dt>{f.label}</dt><dd>{f.value}</dd></div>
+        ))}
+      </dl>
+    )}
+
+    {cs.glance?.length > 0 && (
+      <section class="glance col" aria-label="At a glance">
+        <h2 class="label">At a glance</h2>
+        <ul class="stats">
+          {cs.glance.map((s) => <li><strong>{s.value}</strong><span>{s.label}</span></li>)}
+        </ul>
+        {cs.glanceNote && <p class="note">{cs.glanceNote}</p>}
+      </section>
+    )}
+
+    <div class="body">
+      <Content />
+    </div>
+
+    <nav class="end col" aria-label="More">
+      <a class="pill" href={`${base}/#projects`}>← See all projects</a>
+    </nav>
+  </main>
+
+  <Contact />
+</Base>
+
+<script>
+  // Cover loop: still under reduced motion.
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelector<HTMLVideoElement>(".cover video")?.pause();
+</script>
+
+<style>
+  /* The home page snaps full-screen sections; an article scrolls freely. */
+  :global(html) {
+    scroll-snap-type: none;
+  }
+
+  /* Reading progress: a thin line across the top, driven by the scroll
+     (no script). Browsers without scroll timelines just don't show it. */
+  .progress {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 31;
+    height: 2px;
+    background: var(--text);
+    transform-origin: 0 50%;
+    scale: 0 1;
+  }
+  @supports (animation-timeline: scroll()) {
+    .progress {
+      animation: read linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+  @keyframes read {
+    to { scale: 1 1; }
+  }
+
+  .bar {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 30;
+    height: var(--header-h);
+    display: flex;
+    align-items: center;
+    padding: 0 clamp(20px, 4vw, 64px);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    background: color-mix(in srgb, var(--bg) 70%, transparent);
+  }
+  .back {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  /* ---- Columns: text at reading width, images and facts wider ---- */
+  .article {
+    padding: calc(var(--header-h) + clamp(32px, 8vh, 96px)) clamp(20px, 5vw, 64px) clamp(64px, 10vh, 120px);
+  }
+  .col {
+    max-width: 680px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .wide {
+    max-width: 1040px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* ---- Head ---- */
+  .kicker,
+  .label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .badge {
+    width: 10px;
+    aspect-ratio: 1;
+    flex: none;
+    background: var(--accent);
+  }
+  h1 {
+    margin: 20px 0 0;
+    font-size: clamp(38px, 5.6vw, 64px);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.04;
+    text-wrap: balance;
+  }
+  .dek {
+    margin: 20px 0 0;
+    font-size: clamp(20px, 2vw, 24px);
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  .byline {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 32px;
+    padding: 16px 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    font-size: 15px;
+  }
+  .byline img {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    filter: grayscale(1);
+  }
+  .byline div {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.35;
+  }
+  .name {
+    font-weight: 600;
+  }
+  .meta {
+    color: var(--muted);
+  }
+  .head > * {
+    animation: enter 0.9s var(--ease) both;
+  }
+  .head > :nth-child(2) { animation-delay: 0.08s; }
+  .head > :nth-child(3) { animation-delay: 0.16s; }
+  .head > :nth-child(4) { animation-delay: 0.24s; }
+
+  /* ---- Cover: the project's card loop, framed like the cards ---- */
+  .cover {
+    max-width: 880px;
+    margin: clamp(40px, 6vh, 64px) auto 0;
+    aspect-ratio: 5 / 4;
+    border-radius: clamp(20px, 3vw, 32px);
+    overflow: hidden;
+    background: #3d3d3d;
+    animation: enter 0.9s 0.3s var(--ease) both;
+  }
+  .cover video,
+  .cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* ---- Project facts ---- */
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 24px 32px;
+    margin-top: clamp(40px, 6vh, 64px);
+    margin-bottom: 0;
+    padding: 28px 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .facts dt {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .facts dd {
+    margin: 8px 0 0;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  @media (max-width: 899px) {
+    .facts { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* ---- Big numbers ---- */
+  .glance {
+    margin-top: clamp(48px, 7vh, 80px);
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 28px 32px;
+    list-style: none;
+    padding: 0;
+  }
+  .glance .stats {
+    margin: 20px auto 0;
+  }
+  .stats li {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .stats strong {
+    font-size: clamp(34px, 4vw, 48px);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    color: var(--accent);
+  }
+  .stats span {
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  /* ---- Article body: the Markdown ----
+     The Markdown has no classes, so its parts are styled by shape:
+       K = an italic-only paragraph right above a ## heading (its label)
+       an italic-only paragraph elsewhere = small print
+       a paragraph holding an image = a figure; its italic line = caption
+       a list whose first item starts in bold = big numbers
+     (An italic-only paragraph means one whose only element is the
+     italic text, so "a *word* in a sentence" would count too.) */
+  .body {
+    margin-top: clamp(64px, 9vh, 96px);
+    font-size: clamp(18px, 1.5vw, 20px);
+    line-height: 1.75;
+    color: rgba(255, 255, 255, 0.88);
+  }
+  .body > :global(*) {
+    max-width: 680px;
+    margin: 0 auto;
+  }
+  .body > :global(* + *) {
+    margin-top: 28px;
+  }
+  .body :global(strong) {
+    color: var(--text);
+  }
+
+  /* Headings, and the label above each ## */
+  .body :global(h2) {
+    font-size: clamp(28px, 3vw, 36px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    color: var(--text);
+    text-wrap: pretty;
+  }
+  .body > :global(* + h2),
+  .body > :global(* + p:has(> em:only-child):has(+ h2)) {
+    margin-top: clamp(64px, 9vh, 96px);
+  }
+  .body > :global(p:has(> em:only-child) + h2) {
+    margin-top: 12px;
+  }
+  .body > :global(hr + h2),
+  .body > :global(hr + p:has(> em:only-child):has(+ h2)) {
+    margin-top: 0;
+  }
+  .body > :global(h2 + *) {
+    margin-top: 20px;
+  }
+  .body :global(p:has(> em:only-child):has(+ h2)) {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1.5;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .body :global(p:has(> em:only-child):has(+ h2) em) {
+    font-style: normal;
+  }
+  .body > :global(* + h3) {
+    margin-top: 48px;
+  }
+  .body :global(h3) {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--text);
+  }
+
+  /* Pull quote */
+  .body :global(blockquote) {
+    padding-left: 24px;
+    border-left: 2px solid var(--text);
+    font-size: clamp(14px, 2.2vw, 20px);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.4;
+    color: var(--text);
+  }
+  .body > :global(* + blockquote) {
+    margin-top: 44px;
+  }
+  .body :global(blockquote p) {
+    margin: 0;
+  }
+
+  /* Small print: sources, caveats, table captions */
+  .note,
+  .body > :global(p:has(> em:only-child):not(:has(+ h2))) {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .glance .note {
+    margin-top: 20px;
+    text-align: center;
+  }
+  .body > :global(p:has(> em:only-child):not(:has(+ h2))) :global(em) {
+    font-style: normal;
+  }
+
+  /* Figures: wider than the text, on a soft frame like the slides,
+     never larger than the image itself. 44px around them (vertical
+     margins collapse with the next block's). */
+  .body > :global(p:has(> img)) {
+    max-width: 1040px;
+    margin-bottom: 44px;
+    text-align: center;
+  }
+  .body > :global(* + p:has(> img)) {
+    margin-top: 44px;
+  }
+  .body :global(p > img) {
+    display: inline-block;
+    width: auto;
+    max-width: 100%;
+    vertical-align: top;
+    border-radius: clamp(14px, 2vw, 24px);
+    background: #f4f4f1;
+  }
+  .body :global(p:has(> img) em) {
+    display: block;
+    margin-top: 12px;
+    font-size: 14px;
+    font-style: normal;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  /* Big numbers in the Markdown: lists that start in bold. (The
+     "At a glance" row has its own, card-less style above.) */
+  .body :global(ul:has(> li:first-child > strong:first-child)) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: 12px;
+    list-style: none;
+    padding: 0;
+  }
+  /* Four numbers: two by two, not 3 + 1 or four cramped cards. */
+  .body :global(ul:has(> li:first-child > strong:first-child):has(> li:nth-child(4):last-child)) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  }
+  /* Each number sits on a card. Colours (here for the whole page, or
+     per list by wrapping it in <div style="--card: #1f5f3a"> ... </div>
+     in the Markdown): --card, --card-border, --number. */
+  .body :global(ul:has(> li:first-child > strong:first-child) li) {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 22px 24px;
+    border: 1px solid var(--card-border, var(--border));
+    border-radius: 16px;
+    background: var(--card, rgba(255, 255, 255, 0.04));
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .body :global(ul:has(> li:first-child > strong:first-child) strong) {
+    font-size: clamp(32px, 3.4vw, 42px);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    color: var(--number, var(--accent));
+  }
+
+  /* Tables */
+  .body :global(table) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 16px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+  }
+  .body :global(th),
+  .body :global(td) {
+    padding: 14px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  .body :global(:is(th, td):first-child) {
+    padding-left: 0;
+  }
+  .body :global(th) {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .body :global(td:first-child) {
+    font-weight: 600;
+    color: var(--text);
+  }
+  .body :global(tr:last-child td) {
+    border-bottom: 0;
+  }
+  /* Short verdicts like "❗ Weak" stay on one line (Safari splits them) */
+  .body :global(td strong) {
+    white-space: nowrap;
+  }
+
+  /* --- : a chapter break, three green eight-point stars */
+  .body > :global(hr) {
+    height: 18px;
+    margin-top: clamp(64px, 9vh, 96px);
+    margin-bottom: clamp(40px, 6vh, 64px);
+    border: 0;
+    background: var(--accent);
+    -webkit-mask: var(--stars) center / 90px 18px no-repeat;
+    mask: var(--stars) center / 90px 18px no-repeat;
+    --stars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 48'%3E%3Cdefs%3E%3Cpath id='s' fill='none' stroke='%23000' stroke-width='1.6' d='M24 2 L28.6 12.9 L39.6 8.4 L35.1 19.4 L46 24 L35.1 28.6 L39.6 39.6 L28.6 35.1 L24 46 L19.4 35.1 L8.4 39.6 L12.9 28.6 L2 24 L12.9 19.4 L8.4 8.4 L19.4 12.9 Z'/%3E%3C/defs%3E%3Cuse href='%23s'/%3E%3Cuse href='%23s' x='96'/%3E%3Cuse href='%23s' x='192'/%3E%3C/svg%3E");
+  }
+
+  /* <hr class="line"> : a plain thin line (works inside panels too) */
+  .body :global(hr.line) {
+    height: 0;
+    margin-top: 44px;
+    margin-bottom: 44px;
+    border: 0;
+    border-top: 1px solid var(--border);
+    background: none;
+    -webkit-mask: none;
+    mask: none;
+  }
+  .end {
+    margin-top: clamp(64px, 9vh, 96px);
+    padding-top: 32px;
+    border-top: 1px solid var(--border);
+  }
+</style>

@@ -59,7 +59,7 @@ const stackCss =
     <span class="stack-start" aria-hidden="true"></span>
     {site.projects.map((p, i) => (
       <article class="card" data-index={i} style={`view-timeline-name:${names[i]}`}>
-        <a class="inner" href={p.href} data-panel={p.background || undefined} style={p.background ? `--panel-x:${p.background};--panel-y:${p.background}` : undefined}>
+        <a class="inner" href={src(p.href)} data-panel={p.background || undefined} style={p.background ? `--panel-x:${p.background};--panel-y:${p.background}` : undefined}>
           <div class="thumb" aria-hidden="true">
             {p.thumbnail && /\.(mp4|webm)$/i.test(p.thumbnail) ? (
               <video src={src(p.thumbnail)} poster={p.poster ? src(p.poster) : undefined} muted loop playsinline preload="metadata"></video>
