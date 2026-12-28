@@ -14,14 +14,14 @@ facts:
     value: 7 May 2026
   - label: Platform
     value: Indodana webview inside the tiket.com app
-glance:
-  - value: "+36%"
-    label: Completed applications
-  - value: "+29%"
-    label: Submission rate uplift
-  - value: 37.8%
-    label: of users who earned points went on to transact
-glanceNote: Initial vs weeks after launch.
+# glance:
+#   - value: "+36%"
+#     label: Submitted applications
+#   - value: "+27%"
+#     label: Number of applications approved
+#   - value: "+29%"
+#     label: Growth in submission rate (initial target +14%)
+# glanceNote: Weeks after launch record.
 ---
 
 <!--
@@ -57,22 +57,19 @@ How to write this page (plain Markdown):
 
 - **Nothing rewarded finishing now.** Every applicant got the same 50% voucher, whether they finished in five minutes or five days. "Do it later" cost them nothing.
 
-- **Payment for bookings can't wait.** Some payments are time sensitive, stopping for registration risks losing the ticket or current deals. The form had to earn their attention mid-booking.
+<!-- - **Payment for bookings can't wait.** Some payments are time sensitive, stopping for registration risks losing the ticket or current deals. The form had to earn their attention mid-booking. -->
 
 
 *The goal*
 ## Get more tiket.com users to finish signing up
 
-Grow the share of people who finish the form by 14% within two months of launch.
-
-- <strong style="color: #fff">22%</strong> tiket.com submission rate, 2025 average
-- <strong style="color: #fff">25%</strong> the target, within two months of launch
-- **+14%** relative lift target.
+- <strong style="color: #fff">25%</strong> target submission rate
+- **+14%** Growth target
 
 ---
 
 *Analysis : Competitive benchmark*
-## Traveloka rewards each step, different reward model from ours.
+## Most competitor rewards progress
 The closest benchmark was Traveloka PayLater. It shows a row of milestones at the top of the form and pays a reward as each one is completed.
 
 ![Two Traveloka PayLater screens: an activation page with coupons, and an application form with a row of reward milestones at the top.](/images/btpl-gamification/benchmark.webp)
@@ -90,15 +87,16 @@ It says a person acts only when motivation, ability and a prompt (or trigger) li
 
 |  | Fact | Verdict |
 | --- | --- | --- |
-| Ability | Blibli users submit the same form at 65%. | **✅ No Issue** |
+| Ability | Same form gets 65% on Blibli | ✅ No issue on form structure |
 | Motivation | 50% off voucher, whether they finished in five minutes or five days. | **❗ Weak** |
 | Prompt | Nothing in the form asked for action now. "Do it later" cost nothing. | **❗ Issue** |
 
-> <strong style="color: #FFF"> Ability was already solved. What was left was motivation and a prompt, and both depend on the reward scheme, and how long the user is given. </strong>
+> <strong style="color: #FFF"> We didn't change the form. We made the short time users had worth spending: stronger motivation, plus a timer as the prompt. </strong>
 
+---
 
 *Decision : How long should the window be?*
-## From "finish within a day" to "finish within minutes"
+## Finish within minutes, not days
 
 I raised my concern to the team. The drop-off happened inside a single session, so the incentive had to work inside that session too. A clock measured in minutes speaks to the moment a user is about to tap "Do it later". 
 
@@ -108,7 +106,7 @@ I raised my concern to the team. The drop-off happened inside a single session, 
 | Reward | 50,000 (within a day), then 20,000 | More points on faster completion |
 | What it means | Come back tomorrow, it's fine | Every minute counts |
 
-*The first spec gave people a whole day. Anyone who came back within 24 hours still got the top reward, so the urge to finish right now was weak.*
+> The first spec gave people a whole day. Anyone who came back within 24 hours still got the top reward, so the urge to finish right now was weak.
 
 
 *New Reward Scheme*
@@ -125,11 +123,32 @@ Notes:
 - Points are equivalent to IDR cashback, and can be used for transactions 
 - The additional 50% off voucher was the previous reward scheme, and is now the default reward given for users that submits the form
 
+*UI Exploration*
+## Directions I didn't ship
+
+Snippets from the first round. The banner went through several rounds of exploration before the final version.
+
+![Four states of the reward banner, at 14:59, 09:59, 04:59 and 00:00. Passed tiers carry an Expired stamp.](/images/btpl-gamification/Exploration.svg)
+*Multiple states of the mission banner, Exploration 1 (left) & Exploration 2 (right)*
+
+These are the reasons they didn't shipped into the final design:
+
+**Exploration 1: Ring timer** <br>
+  - The ring timer reset each time a tier passed, so it felt like more time, not lost points.
+  - Tiers are hidden. Users never see what they could win or are about to lose.
+  - The drop surprises users. The reward shrinks without warning.
+
+**Exploration 2: Progress bar (top)** <br>
+  - The progress bar showed an unlabelled countdown before any context.
+  - The bar has no labels. Users can't see what each tier is worth.
+  - It looks like form progress. It clashes with the step indicator just below.
+
+
 *Decision : The mission banner*
 ## Show what's at stake, and what's already been lost
 
 ![Four states of the reward banner, at 14:59, 09:59, 04:59 and 00:00. Passed tiers carry an Expired stamp.](/images/btpl-gamification/banner-states.webp)
-*Multiple states of the mission banner*
+*Multiple states of the mission banner (Final)*
 
 - **Clear and visible tiers.** Users see the whole ladder, not just the current time reward. A flame marks the live tier and a red bar drains under it.
 
@@ -141,7 +160,7 @@ Notes:
 
 ## The banner rides along through every step
 
-![Four KTP upload screens with the reward banner above the step indicator, the last one after the timer has ended showing only the voucher.](/images/btpl-gamification/flow.webp)
+![Four KTP upload screens with the reward banner above the step indicator, the last one after the timer has ended showing only the voucher.](/images/btpl-gamification/countdown.mp4)
 *Mission banner placement inside the registration form*
 
 - **Above the step indicator.** The banner sits over the KTP, face and personal-data steps, so the clock is never out of sight.
@@ -150,74 +169,61 @@ Notes:
 
 - **No dead countdown.** At 00:00 mark, on reload the stamps is removed and the banner shrinks to the voucher, which is still worth having.
 
-*Decision: After submit*
-## The promise follows the user out of the form
-
-Points are only paid on approval, so every screen says "if approved". The pending page and the tiket.com landing page remind users what they earned. The success page confirms the exact tier with a note on timing, and users outside the tiers see only the voucher, with no empty reward slot.
+*Designing around a constraint*
+## No API for points, so the copy had to carry the wait
 
 ![Four screens: application pending, the tiket.com PayLater landing page, approval with 30,000 points, and approval with the voucher only.](/images/btpl-gamification/after-submit.webp)
 *Pending, tiket.com landing page, approved with points, approved with the voucher only.*
 
-<!-- *Designing around a constraint*
-## No API for points, so the copy had to carry the wait
+> <strong style="color: #FF5A5F"> A delayed reward feels like a broken promise unless users expect it. </strong>
 
-For security reasons tiket.com could not let Indodana add points through an API. Their team had to add every reward by hand.
+- **For reasons tiket.com could not let Indodana add points through an API.** So, a weekly report and manual crediting within 14 days disclaimer are required. Points are tied to the registered phone number, and users get a push notification when they're approved.
 
-**The operational fix.** An automated report goes to tiket.com every Monday with last week's eligible applicants: phone number, time to finish and tier. A new "start" timestamp made the timing provable. tiket.com credits points within 14 days.
-
-**What it meant for design.** The 14-day window appears on the success page and in the terms, points are tied to the registered phone number, and users get a push notification when they're approved.
-
-> A delayed reward feels like a broken promise unless users expect it. -->
+- **Points are only paid on approval, so every screen says "if approved".** The pending page and the tiket.com landing page remind users what they earned. The success page confirms the exact tier with a note on timing, and users outside the tiers see only the voucher, with no empty reward slot.
 
 ---
 
-*Results · Funnels*
-## Every step of the form converted better
+*Results*
+## Double the growth we aimed for
 
-User funnel who started the form and reached each step, before vs after the launch.
+- **+36%** more submitted applications
+- **+27%** more approved applications
+- **+29%** growth in submission rate · target was +14%
 
-*Note: Absolute figures are withheld to protect Indodana and tiket.com business data. All percentages and changes shown are actual results*
+About the same number of people opened the form, but far more of them finished. The biggest jump came at the first step, uploading the ID card, where most people used to quit.
 
-| Step | Before | After | Change |
-| --- | --- | --- | --- |
-| Uploaded ID Card (KTP) | ~30.000 | ~40.000 | +30% |
-| Filled document details | ~29.000 | ~39.000 | +30% |
-| Filled personal data | ~25.000 | ~33.000 | +34% |
-| Submitted application | ~20.000 | ~28.000 | <strong style="color: #1effb8"> +36% </strong> |
-
-
-## Other post-launch insights
-
-| Reward tier | Transacted |
+| Step | Change |
 | --- | --- |
-| 30,000 points · within 5 min | 40.0% |
-| 10,000 points · within 10 min | 37.4% |
-| 5,000 points · within 15 min | 36.7% |
-| All rewarded users | **37.8%** |
+| Opened the form | +5% |
+| Uploaded ID Card (KTP) | +30% |
+| Filled document details | +30% |
+| Filled personal data | +34% |
+| Submitted application | <strong style="color: #1effb8"> +36% </strong> |
 
-*Records of users went on to transact after rewards received.*
+*Number of people reaching each step, before vs after launch. Absolute figures are withheld to protect Indodana and tiket.com business data; all percentages are actual results.*
 
-- **Fastest finishers converted best,** should the reward be given immediately the transaction conversion could be better.
+What else we saw:
 
-- **About 37% of applicants still submitted two or more days after starting,** the same as before. The timer only reaches people while they're in the form.
+- **Rewarded users went on to use PayLater.** 37.8% made a transaction after receiving points. The fastest finishers converted best: 40% in the 5-minute tier.
 
-- **The approval rate fell from 36.1% to 33.6%** More people finished and more were approved, but a wider funnel let in some weaker applications.
+- **Approval rate dipped slightly.** More people finished and more were approved overall, but the wider funnel let in some weaker applications.
+
+- **Late finishers didn't change.** About a third of applicants still submit two or more days after starting. The timer only works while people are in the form.
 
 ---
 
 *Reflection*
-## What I learned, and what I'd do next
+## What I learned, and what's next
 
-- **Put the incentive where people quit.** Most applicants used to leave before uploading their ID card, so the timer starts on that page. The largest gain came at that step, and it carried through to submission.
+- **A reward is only as strong as its delivery.** Based on the rewarded users, 37.8% users transact immediately. should the reward be given immediately the transaction conversion might be better (require further research).
 
-- **Design for users who miss the reward.** Expired tiers, a timer at 00:00 and users outside the tiers each have their own screen, and every one still offers the 50% voucher. Missing a tier never means losing the whole reward.
+    | Reward tier | Transacted |
+    | --- | --- |
+    | 30,000 points · within 5 min | 40.0% |
+    | 10,000 points · within 10 min | 37.4% |
+    | 5,000 points · within 15 min | 36.7% |
+    | All rewarded users | **37.8%** |
 
-- **A reward is only as strong as its delivery.** Points arrive up to 14 days after approval because tiket.com adds them by hand. Clear copy sets that expectation, but it doesn't shorten the wait.
-
-### Opportunity for Improvement
-
-- **Credit points automatically.** Add points the moment an application is approved, through an integration with tiket.com. This is already the team's planned next iteration.
+- **The approval rate dipped slightly** More people finished and more were approved, but a wider funnel let in some weaker applications. Which is expected in using countdown based reward.
 
 - **Test a nudge for late finishers.** About a third of applicants still submit two or more days after starting, the same as before launch. The timer can't reach them, so I'd test a reminder with a smaller second reward.
-
-- **Watch approval quality.** Track the approval rate alongside completions, so a faster form doesn't fill up with weaker applications.
