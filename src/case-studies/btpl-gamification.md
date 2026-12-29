@@ -9,19 +9,11 @@ facts:
   - label: Role
     value: "Product designer: reward mechanic UI, form states, success screens, UX copy"
   - label: Team
-    value: "1 PM, 5+ engineers, BI, tiket.com partner team"
+    value: 1 PM, 5+ engineers, BI, tiket.com partner team
   - label: Launched
     value: 7 May 2026
   - label: Platform
     value: Indodana webview inside the tiket.com app
-# glance:
-#   - value: "+36%"
-#     label: Submitted applications
-#   - value: "+27%"
-#     label: Number of applications approved
-#   - value: "+29%"
-#     label: Growth in submission rate (initial target +14%)
-# glanceNote: Weeks after launch record.
 ---
 
 <!--
@@ -133,12 +125,14 @@ Snippets from the first round. The banner went through several rounds of explora
 
 These are the reasons they didn't shipped into the final design:
 
-**Exploration 1: Ring timer** <br>
+<strong>Exploration 1: Ring timer</strong>
+
   - The ring timer reset each time a tier passed, so it felt like more time, not lost points.
   - Tiers are hidden. Users never see what they could win or are about to lose.
   - The drop surprises users. The reward shrinks without warning.
 
-**Exploration 2: Progress bar (top)** <br>
+<strong>Exploration 2: Progress bar (top)</strong>
+
   - The progress bar showed an unlabelled countdown before any context.
   - The bar has no labels. Users can't see what each tier is worth.
   - It looks like form progress. It clashes with the step indicator just below.
@@ -208,7 +202,7 @@ What else we saw:
 
 - **Approval rate dipped slightly.** More people finished and more were approved overall, but the wider funnel let in some weaker applications.
 
-- **Late finishers didn't change.** About a third of applicants still submit two or more days after starting. The timer only works while people are in the form.
+- **Late finishers didn't change.** About a third of applicants still submit two or more days after starting, the same as before launch. The timer only works while people are in the form.
 
 ---
 
@@ -226,4 +220,4 @@ What else we saw:
 
 - **The approval rate dipped slightly** More people finished and more were approved, but a wider funnel let in some weaker applications. Which is expected in using countdown based reward.
 
-- **Test a nudge for late finishers.** About a third of applicants still submit two or more days after starting, the same as before launch. The timer can't reach them, so I'd test a reminder with a smaller second reward.
+- **Test a nudge for applicants who submits two or more days after starting.** The timer can't reach them, so I'd test a reminder with a smaller second reward.
