@@ -4,6 +4,8 @@
 //  After editing: save, commit, push. GitHub deploys it for you.
 // =============================================================
 
+import projects from "./projects.json" with { type: "json" };
+
 export const site = {
   // ---- Deployment -------------------------------------------
   // Your live URL. For a repo named "<username>.github.io", use
@@ -86,6 +88,8 @@ export const site = {
   },
 
   // ---- Projects -----------------------------------------------
+  // The cards are in src/projects.json: edit them there, or in the browser
+  // (npm run dev, then "Edit cards" on the home page). The fields:
   // Shown as a stack of large landscape cards, in this order: each one pins near the top and the next slides up over it. Each card is split: the thumbnail on the left half (the top on phones), the text on a grey panel beside it.
   // thumbnail: an image or .mp4 in /public/images/, cropped to fill its
   //   half of the card: about 4:5 on computers, 4:5 on phones too, so
@@ -97,47 +101,7 @@ export const site = {
   // background: the text panel's colour (e.g. "#1f5f3a"). Optional: left out, it's matched to the thumbnail's edge so the two run together.
   // href: where the card links. A case study page is a Markdown file in
   //   src/case-studies/ (one per project), shown at /work/<file name>/.
-  projects: [
-    {
-      year: "2024",
-      title: "Convert Tenure",
-      company: "Indodana",
-      thumbnail: "/images/convert-tenure/hero.webp",
-      summary: "Letting PayLater users stretch a bill into smaller installments.",
-      result: ["[Result]", "[Result]"], // mock, as in the Figma wireframe: replace with real outcomes
-      href: "#",
-    },
-    {
-      year: "2026",
-      title: "Gamifying Blibli Tiket PayLater Registration",
-      company: "Indodana",
-      thumbnail: "/images/btpl-gamification/hero-loop.mp4",
-      poster: "/images/btpl-gamification/hero-loop-poster.webp",
-      summary: "Increase registration rate through time-bound rewards.",
-      result: ["+36% completed applications", "+29% submission rate"],
-      href: "/work/btpl-gamification/",
-    },
-    {
-      year: "2025",
-      title: "Pricing & Urgency Experiment",
-      company: "Indodana",
-      thumbnail: "/images/pricing-urgency/hero-loop.mp4",
-      poster: "/images/pricing-urgency/hero-loop-poster.webp",
-      summary: "How far can e-commerce urgency tactics go in lending?",
-      result: ["[Result]", "[Result]"], // mock, as in the Figma wireframe: replace with real outcomes
-      href: "#",
-    },
-    {
-      year: "2024",
-      title: "B2B Employee Benefit (EB) Portal",
-      company: "Cermati Protect",
-      thumbnail: "/images/EB Portal/hero.webp",
-      poster: "/images/EB Portal/hero.webp",
-      summary: "Letting HR teams manage staff insurance themselves.",
-      result: ["[Result]", "[Result]"], // mock, as in the Figma wireframe: replace with real outcomes
-      href: "#",
-    },
-  ] as {
+  projects: projects as {
     year: string;
     title: string;
     company: string;

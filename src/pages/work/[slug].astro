@@ -93,8 +93,8 @@ const minutes = Math.max(1, Math.round(entry.rawContent().split(/\s+/).length / 
 </Base>
 
 <script>
-  // Cover loop: still under reduced motion.
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelector<HTMLVideoElement>(".cover video")?.pause();
+  // Cover and body loops: still under reduced motion.
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelectorAll("video").forEach((v) => v.pause());
 </script>
 
 <style>
@@ -404,15 +404,15 @@ const minutes = Math.max(1, Math.round(entry.rawContent().split(/\s+/).length / 
   /* Figures: wider than the text, on a soft frame like the slides,
      never larger than the image itself. 44px around them (vertical
      margins collapse with the next block's). */
-  .body > :global(p:has(> img)) {
+  .body > :global(p:has(> :is(img, video))) {
     max-width: 1040px;
     margin-bottom: 44px;
     text-align: center;
   }
-  .body > :global(* + p:has(> img)) {
+  .body > :global(* + p:has(> :is(img, video))) {
     margin-top: 44px;
   }
-  .body :global(p > img) {
+  .body :global(p > :is(img, video)) {
     display: inline-block;
     width: auto;
     max-width: 100%;
@@ -420,7 +420,7 @@ const minutes = Math.max(1, Math.round(entry.rawContent().split(/\s+/).length / 
     border-radius: clamp(14px, 2vw, 24px);
     background: #f4f4f1;
   }
-  .body :global(p:has(> img) em) {
+  .body :global(p:has(> :is(img, video)) em) {
     display: block;
     margin-top: 12px;
     font-size: 14px;

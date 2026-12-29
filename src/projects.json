@@ -1,0 +1,37 @@
+[
+  {
+    "year": "2024",
+    "title": "Convert Tenure",
+    "company": "Indodana",
+    "thumbnail": "/images/convert-tenure/hero.webp",
+    "summary": "Letting PayLater users stretch a bill into smaller installments.",
+    "href": "/work/convert-tenure/"
+  },
+  {
+    "year": "2026",
+    "title": "Gamifying Blibli Tiket PayLater Registration",
+    "company": "Indodana",
+    "thumbnail": "/images/btpl-gamification/hero-loop.mp4",
+    "poster": "/images/btpl-gamification/hero-loop-poster.webp",
+    "summary": "Increase registration rate through time-bound rewards.",
+    "href": "/work/btpl-gamification/"
+  },
+  {
+    "year": "2025",
+    "title": "Pricing & Urgency Experiment",
+    "company": "Indodana",
+    "thumbnail": "/images/pricing-urgency/hero-loop.mp4",
+    "poster": "/images/pricing-urgency/hero-loop-poster.webp",
+    "summary": "How far can e-commerce urgency tactics go in lending?",
+    "href": "/work/pricing-urgency/"
+  },
+  {
+    "year": "2023",
+    "title": "B2B Employee Benefit (EB) Portal",
+    "company": "Cermati Protect",
+    "thumbnail": "/images/EB Portal/hero.webp",
+    "poster": "/images/EB Portal/hero.webp",
+    "summary": "Letting HR teams manage staff insurance themselves.",
+    "href": "/work/eb-portal/"
+  }
+]

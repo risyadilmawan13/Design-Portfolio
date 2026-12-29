@@ -2,9 +2,19 @@
 
 Built with [Astro](https://astro.build). Deploys to GitHub Pages on every push to `main`.
 
-## Edit the site
+## Edit in the browser
 
-Almost everything lives in **one file: `src/site.config.ts`**.
+Run `npm run dev` and open http://localhost:4321/Design-Portfolio/. The buttons are in the bottom left corner:
+
+- **Edit page** (on a case study): type on the page. It saves to the `.md` file as you go. Type `/` on an empty line to add a block, select text to format it, drop in images.
+- **Edit cards** (on the home page): change, reorder or add project cards, and start a new case study.
+- **Publish**: lists what changed, then commits and pushes it to `main`. Only case studies, cards and images are included, never code.
+
+The editor (`editor/`) only runs with `npm run dev`; it isn't part of the live site. `npm test` checks that opening and saving a page never changes it.
+
+## Edit the files
+
+Project cards are in `src/projects.json`, case studies in `src/case-studies/`. Almost everything else lives in **one file: `src/site.config.ts`**.
 Text, nav links, projects, about, contact, colors and font.
 
 - Images: put them in `public/images/`, then reference them as `"/images/name.png"`.
