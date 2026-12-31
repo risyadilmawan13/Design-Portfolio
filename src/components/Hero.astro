@@ -4,6 +4,8 @@ import WireObject from "./WireObject.astro";
 import Star from "./Star.astro";
 const { hero } = site;
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const resume: string = site.about.resume;
+const resumeHref = resume.startsWith("/") ? base + resume : resume;
 ---
 
 <section id="top" class="hero screen">
@@ -56,12 +58,14 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       )}
     </div>
 
-    <a class="cta" href={hero.cta.href} data-time={hero.cta.scroll}>
-      <span>{hero.cta.label}</span>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M12 4v15m0 0-6-6m6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-    </a>
+    <div class="ctas">
+      {(resumeHref || import.meta.env.DEV) && (
+        <a class="cta secondary" href={resumeHref || undefined} target="_blank" rel="noopener">{hero.resumeLabel}</a>
+      )}
+      <a class="cta" href={hero.cta.href} data-time={hero.cta.scroll}>
+        <span>{hero.cta.label}</span>
+      </a>
+    </div>
   </div>
 </section>
 
@@ -222,6 +226,11 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   .lead p {
     margin: 0;
   }
+  /* "a" and the role: pixel font, a touch larger than the greeting. */
+  .role {
+    font-family: "Pixelify Sans Variable", var(--font);
+    font-size: calc(1em + 2px);
+  }
   .brace {
     color: var(--accent);
     font-weight: 300;
@@ -351,6 +360,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     content: "\200b";
   }
 
+  .ctas {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+  }
   .cta {
     display: inline-flex;
     align-items: center;
@@ -368,6 +383,15 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   .cta:hover {
     background: color-mix(in srgb, var(--accent) 22%, transparent);
     border-color: var(--accent);
+  }
+  .cta.secondary {
+    border-color: rgba(255, 255, 255, 0.25);
+    background: none;
+    animation-delay: 0.42s;
+  }
+  .cta.secondary:hover {
+    border-color: rgba(255, 255, 255, 0.6);
+    background: rgba(255, 255, 255, 0.08);
   }
   .cta:active {
     scale: 0.97;
@@ -412,6 +436,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   }
   @media (max-width: 640px) {
     .hero-inner { gap: 20px; }
+    /* Both buttons on one row down to 375px. */
+    .ctas { gap: 10px; }
+    .cta { padding: 0 14px; font-size: 16px; }
     .intro { font-size: clamp(24px, 7.5vw, 42px); }
     .hero :global(.s1) { top: 14%; left: 8%; }
     .hero :global(.s3) { top: 16%; right: 8%; }
@@ -601,7 +628,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   // ---- "See My Projects": an eased scroll ------------------------------
   // Slower and softer than the browser's own smooth scroll, which has no
   // speed setting. Any scroll, touch or key press takes over at once.
-  const cta = document.querySelector<HTMLAnchorElement>(".hero .cta");
+  const cta = document.querySelector<HTMLAnchorElement>(".hero .cta[data-time]");
   cta?.addEventListener("click", (e) => {
     const goal = cta.hash && document.querySelector<HTMLElement>(cta.hash);
     const plain = !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);

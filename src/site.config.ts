@@ -39,10 +39,10 @@ export const site = {
     // "book", "cards", "joystick", "bulb", "browser". Any other name shows
     // the cube for now.
     roles: [
-      { label: "Product Designer", shape: "cube" },
+      { label: "Product Designer", shape: "cards" },
       { label: "Storyteller", shape: "book" },
-      { label: "Product Builder", shape: "cards" },
-      { label: "UI Engineer", shape: "browser" },
+      { label: "Product Builder", shape: "cube" },
+      { label: "Visual Designer", shape: "browser" },
       { label: "Game-Maker", shape: "joystick" },
       { label: "Holistic Thinker", shape: "bulb" },
     ],
@@ -71,6 +71,9 @@ export const site = {
       ],
     },
     cta: { label: "See My Projects", href: "#projects", scroll: 1.4 }, // scroll: seconds to glide there
+    // Second button. Its link is about.resume below; while that is empty
+    // the button shows only in npm run dev, never on the live site.
+    resumeLabel: "View Resume",
     object: true, // the rotating wireframe object; false to hide
   },
 
@@ -115,7 +118,7 @@ export const site = {
       "Currently at Indodana, the #1 financial service and BNPL app in Indonesia. I work closely with PMs and engineers, and I judge my work by what it moves: revenue, conversion, adoption.",
     ],
     photo: "/images/me.webp", // leave empty ("") to hide
-    resume: "", // e.g. "/resume.pdf" — leave empty to hide the button
+    resume: "", // e.g. "/resume.pdf" — also the hero's "View Resume"; leave empty to hide both
   },
 
   // ---- Contact ------------------------------------------------

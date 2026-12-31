@@ -9,16 +9,16 @@ const src = (path: string) => (path.startsWith("/") ? base + path : path);
 <section id="about" class="about screen">
   <div class="container about-inner">
     {about.photo && (
-      <div class="photo">
+      <div class="photo item">
         <img src={src(about.photo)} alt={`Portrait of ${site.name}`} />
         <Star class="tag-star" />
       </div>
     )}
     <div>
-      <h2 class="section-title">{about.heading}</h2>
-      {about.paragraphs.map((p) => <p class="para">{p}</p>)}
+      <h2 class="section-title item">{about.heading}</h2>
+      {about.paragraphs.map((p) => <p class="para item">{p}</p>)}
       {about.resume && (
-        <a class="pill resume" href={src(about.resume)} target="_blank" rel="noopener">Download resume ↗</a>
+        <a class="pill resume item" href={src(about.resume)} target="_blank" rel="noopener">Download resume ↗</a>
       )}
     </div>
   </div>
@@ -79,7 +79,39 @@ const src = (path: string) => (path.startsWith("/") ? base + path : path);
   .resume {
     margin-top: 12px;
   }
+  /* Fade up once, like the project slides' text. .will-reveal is set by the
+     script, so without it (or under reduced motion) everything shows. An
+     animation, not a transition, so the button keeps its own hover one. */
+  .will-reveal .item:not(.revealed) {
+    opacity: 0;
+  }
+  .will-reveal .item.revealed {
+    animation: fade-up 0.6s ease-out calc(var(--i) * 0.15s) backwards;
+  }
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(20px); }
+  }
   @media (max-width: 768px) {
     .about-inner { grid-template-columns: 1fr; }
   }
 </style>
+
+<script>
+  const about = document.querySelector<HTMLElement>(".about");
+  if (about && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    about.classList.add("will-reveal");
+    const io = new IntersectionObserver(
+      (entries) => {
+        // Pieces that come into view together follow one another.
+        entries.filter((e) => e.isIntersecting).forEach((e, i) => {
+          const el = e.target as HTMLElement;
+          el.style.setProperty("--i", String(i));
+          el.classList.add("revealed");
+          io.unobserve(el);
+        });
+      },
+      { rootMargin: "0px 0px -100px" },
+    );
+    about.querySelectorAll(".item").forEach((el) => io.observe(el));
+  }
+</script>
