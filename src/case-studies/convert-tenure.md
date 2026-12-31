@@ -35,8 +35,6 @@ In Q2 2024, Most PayLater users picked 1 or 3 months, which earn Indodana the le
 | 6 months | 27.5% |
 | 12 months | 14% |
 
-*Absolute figures are withheld to comply with NDA.*
-
 > A longer tenure helps both sides: a smaller monthly bill for the user, more interest for the business.
 
 *THE GOAL*
