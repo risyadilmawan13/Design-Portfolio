@@ -10,9 +10,9 @@ export async function openCards() {
   const rows = el("div", { class: "ed-cards" });
 
   const field = (card: Card, key: string, label: string, long = false) => {
-    const isList = key === "result";
-    const value = isList ? [card.result ?? []].flat().join("\n") : card[key] ?? "";
-    const input = long ? el("textarea", { value, rows: 2 }) : el("input", { value });
+    const isList = key === "tags";
+    const value = isList ? (card.tags ?? []).join("\n") : card[key] ?? "";
+    const input = long ? el("textarea", { value, rows: 3 }) : el("input", { value });
     input.addEventListener("input", () => {
       const next = isList ? input.value.split("\n").map((s) => s.trim()).filter(Boolean) : input.value;
       if (next.length || ["year", "title", "company", "summary", "href", "thumbnail"].includes(key)) card[key] = next;
@@ -52,8 +52,8 @@ export async function openCards() {
         el("div", { class: "ed-media" }, media(card, "thumbnail"), ...(isVideo(card.thumbnail) ? [media(card, "poster")] : [])),
         el("div", { class: "ed-fields" },
           field(card, "title", "Title"), field(card, "company", "Company"), field(card, "year", "Year"),
-          field(card, "summary", "Summary"), field(card, "result", "Results, one per line", true),
-          field(card, "background", "Panel colour (empty: matched to the thumbnail)"), field(card, "href", "Link")),
+          field(card, "summary", "Summary"), field(card, "tags", "Tags, one per line", true),
+          field(card, "href", "Link")),
         el("div", { class: "ed-side" }, up, down, button("Remove", () => {
           projects.splice(i, 1);
           draw();

@@ -1,67 +1,53 @@
 ---
-// Projects: a sticky card stack. Each card pins at the same spot near the
-// top (projectsStack.top) and the next one slides up over it: the
-// incoming card starts tilted back and flattens as it arrives, the card
-// underneath shrinks and darkens. Scrolling through the stack is plain
-// native scrolling: no snapping between cards, no programmatic scrolling.
-// Main path: CSS scroll-driven animations, each card on its own view
-// timeline (--c0, --c1, ...; the card underneath reads the next card's).
+// Projects: a giant title, then one full-screen slide per project. Each
+// slide sticks to the top of the screen while the next one slides over
+// it; the slide underneath blurs and fades to black. Scrolling is plain
+// native scrolling: no snapping between slides.
+// Main path: CSS scroll-driven animations, each slide on its own view
+// timeline (--c0, --c1, ...; the slide underneath reads the next one's).
 // Browsers without animation-timeline get a requestAnimationFrame
 // fallback in the script below (also forced with ?nosda for testing).
-// Tweak in projectsStack in site.config.ts.
-// Entering from the hero always lands on card 1: a snap-stop marker, a
-// JavaScript entry lock, and a clamp that holds card 1 while the hero's
-// particle transition (WireObject.astro) pours onto its outline; the
-// stack then fades in (html.pt-deck).
+// The title's letters rise into place as it comes into view and drop back
+// out on the way up to the hero; each slide's text fades up once. A snap-stop marker catches a flick from
+// the hero at the title.
 import { site } from "../site.config";
 import Star from "./Star.astro";
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const src = (path: string) => (path.startsWith("/") ? base + path : path);
-const total = site.projects.length;
 const st = site.projectsStack;
-const results = (r?: string | string[]) => (Array.isArray(r) ? r : r ? [r] : []).filter(Boolean);
 
-// ---- Generated per-card timelines ---------------------------------
-// Every card but the last shrinks and darkens on the NEXT card's view
-// timeline, while that card enters. Names are generated here, at build.
+// Every slide but the last blurs and fades while the NEXT one enters.
 const names = site.projects.map((_, i) => `--c${i}`);
-const range = "entry 0% entry 100%";
-let under = "";
-for (let i = 0; i < total - 1; i++) {
-  const sel = `#projects:not(.nosda) .card[data-index="${i}"]`;
-  under +=
-    `${sel} .inner{animation: stack-tilt linear both, stack-shrink linear both; animation-timeline: view(), ${names[i + 1]}; animation-range: ${range}, ${range};}` +
-    `${sel} .dim{animation: stack-darken linear both; animation-timeline: ${names[i + 1]}; animation-range: ${range};}`;
-}
+const under = names
+  .slice(1)
+  .map((next, i) => `#projects:not(.nosda) .card[data-index="${i}"] .inner{animation: slide-under linear both; animation-timeline: ${next}; animation-range: entry 0% entry 100%;}`)
+  .join("");
 const stackCss =
-  `@supports (animation-timeline: view()){` +
-  `#projects:not(.nosda) .inner{animation: stack-tilt linear both; animation-timeline: view(); animation-range: ${range};}` +
-  under +
-  `@keyframes stack-tilt{from{rotate: x var(--stack-tilt); translate: 0 4svh;}to{rotate: x 0deg; translate: 0 0;}}` +
-  `@keyframes stack-shrink{from{scale: 1;}to{scale: var(--stack-shrink);}}` +
-  `@keyframes stack-darken{from{opacity: 0;}to{opacity: var(--stack-dim);}}` +
+  `@supports (animation-timeline: view()){${under}` +
+  `@keyframes slide-under{from{filter: blur(0); opacity: 1;}to{filter: blur(${st.blur}px); opacity: 0;}}` +
   // Reduced motion: plain sticky stacking (global.css also stops animations).
-  `@media (prefers-reduced-motion: reduce){#projects .inner, #projects .dim{animation: none !important;}}` +
-  `}`;
+  `@media (prefers-reduced-motion: reduce){#projects .inner{animation: none !important;}}}`;
 ---
 
 <section
   id="projects"
   class="projects"
   aria-labelledby="projects-title"
-  style={`--top-d:${st.top}svh;--top-m:${st.topPhone}svh;--h-d:${st.height}svh;--h-m:${st.heightPhone}svh;--stack-gap:${st.gap}svh;--stack-tilt:${st.tilt}deg;--stack-shrink:${st.shrink};--stack-dim:${st.dim}`}
-  data-tilt={st.tilt}
-  data-shrink={st.shrink}
-  data-dim={st.dim}
-  data-transition={site.projectsTransition.enabled ? "1" : "0"}
+  data-blur={st.blur}
 >
+  {/* The section's one snap point: the title at rest. */}
+  <span class="stack-start" aria-hidden="true"></span>
+  <div class="opener">
+    <h2 id="projects-title" aria-label={site.projectsHeading}>
+      {site.projectsHeading.split(" ").map((word) => (
+        <><span class="word" aria-hidden="true">{[...word].map((char) => <span class="char">{char}</span>)}</span>{" "}</>
+      ))}
+    </h2>
+  </div>
   <div class="stack" style={`timeline-scope:${names.join(",")}`}>
-    {/* Where card 1 sits pinned: the one snap point of the stack. */}
-    <span class="stack-start" aria-hidden="true"></span>
-    <div class="heading"><h2 id="projects-title">{site.projectsHeading}</h2></div>
     {site.projects.map((p, i) => (
       <article class="card" data-index={i} style={`view-timeline-name:${names[i]}`}>
-        <a class="inner" href={src(p.href)} data-panel={p.background || undefined} style={p.background ? `--panel-x:${p.background};--panel-y:${p.background}` : undefined}>
+        <a class="inner" href={src(p.href)}>
           <div class="thumb" aria-hidden="true">
             {p.thumbnail && /\.(mp4|webm)$/i.test(p.thumbnail) ? (
               <video src={src(p.thumbnail)} poster={p.poster ? src(p.poster) : undefined} muted loop playsinline preload="metadata"></video>
@@ -72,21 +58,27 @@ const stackCss =
             )}
           </div>
           <div class="info">
-            <p class="company"><Star class="badge" />{p.company}</p>
-            <h3><span>{p.title}</span></h3>
-            {p.summary && <p class="summary">{p.summary}</p>}
-            {results(p.result).length > 0 && (
-              <ul class="results">
-                {results(p.result).map((r) => <li>{r}</li>)}
-              </ul>
+            {(p.company || p.year) && (
+              <p class="meta">{p.company}{p.company && p.year && <Star class="badge" />}{" "}{p.year}</p>
             )}
+            <h3>{p.title}</h3>
+            {p.summary && <p class="summary">{p.summary}</p>}
+            {p.tags && p.tags.length > 0 && <ul class="tags">{p.tags.map((t) => <li>{t}</li>)}</ul>}
+            {/* Looks like a link of its own; the whole slide is the link. */}
+            <p class="details">
+              <span>
+                <span class="label">{site.projectsDetails}</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M7 17 17 7M8 7h9v9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+            </p>
           </div>
-          <span class="dim" aria-hidden="true"></span>
         </a>
       </article>
     ))}
   </div>
-  {/* Pager: one dot per card, the front one a green pill. Computers only. */}
+  {/* Pager: one dot per slide, the front one a white pill. Computers only. */}
   <nav class="pager" aria-label="Projects">
     {site.projects.map((p, i) => (
       <button type="button" data-index={i} aria-label={`${i + 1}. ${p.title}`} aria-current={i === 0 ? "true" : undefined}></button>
@@ -97,61 +89,69 @@ const stackCss =
 <Fragment set:html={`<style>${stackCss}</style>`} />
 
 <style>
-  /* Top padding = the pin offset, so "card 1 pinned" is exactly the
-     section's top (the hero transition's own tidy-up scrolls there). */
-  /* Pin offset and card height: one pair for computers, one for phones
-     (projectsStack in site.config.ts). --pad: the stack's side margin. */
+  .projects:focus {
+    outline: none; /* focused by the hero's button, only so Tab continues here */
+  }
   .projects {
-    --stack-top: var(--top-d);
-    --stack-h: var(--h-d);
-    --pad: max(5vw, 88px);
-    --card-w: min(1150px, 100vw - 2 * var(--pad));
-    padding-top: var(--stack-top);
-    /* A tilted card's near edge projects wider than the screen; without
-       this the page gets wider than a phone and can be pinch-zoomed out.
-       clip, not hidden: it doesn't make a scroll container, so the cards
-       still stick. */
-    overflow-x: clip;
-  }
-  .stack {
+    --pad: clamp(20px, 1.8vw, 36px);
     position: relative;
-    padding: 0 var(--pad) 20svh;
-  }
-  @media (max-width: 899px) {
-    .projects {
-      --stack-top: var(--top-m);
-      --stack-h: var(--h-m);
-      --pad: clamp(16px, 5vw, 64px);
-    }
-  }
-  /* Sticky cards let go once their margin box reaches the end of the
-     stack's content (padding doesn't count). Every card, the last one
-     included, has the same bottom margin, so they all let go at the same
-     moment and leave together; this spacer holds the full stack, last
-     card pinned on top, for one more gap first. With the last card's
-     margin at 0 the others would scroll away before it pinned. */
-  .stack::after {
-    content: "";
-    display: block;
-    height: var(--stack-gap);
-  }
-  /* With the particle transition on, the stack waits hidden until the
-     points have landed on card 1, then fades in. Going back up, it hides
-     at once. */
-  :global(html.pt-on) .stack {
-    opacity: 0;
-    transition: opacity 0.35s ease; /* going back up: fades out */
-  }
-  :global(html.pt-on.pt-deck) .stack {
-    opacity: 1;
-    transition: opacity var(--pt-reveal, 0.6s) ease;
   }
 
-  /* The stack's one snap point: card 1 at its pinned spot. A marker, not
-     the sticky card (snapping to sticky elements misbehaves). Its
-     snap-stop catches a flick from the hero; once the page has come to
-     rest inside the stack the script turns it off (.in-stack), so
-     nothing pulls the page back to card 1, and on again above it. */
+  /* The giant title, with the first slide showing below it. */
+  .opener {
+    padding: 16svh var(--pad) 4svh;
+  }
+  h2 {
+    margin: 0 0 0 -0.035em; /* lines the F up with the text below */
+    font-size: min(11.4vw, 32svh);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 0.95;
+    white-space: nowrap;
+  }
+
+  /* Letters rise out of their word's box one after another. The box has
+     room for tails (j) and overhang, taken back by the margins. */
+  .word {
+    display: inline-block;
+    overflow: hidden;
+    padding: 0.05em 0.06em 0.22em;
+    margin: -0.05em -0.06em -0.22em;
+    vertical-align: top;
+  }
+  .char {
+    display: inline-block;
+  }
+  /* .will-reveal is set by the script, so without it (or under reduced
+     motion) everything simply shows. */
+  .will-reveal .char {
+    transform: translateY(130%);
+  }
+  .will-reveal .info > * {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  .will-reveal .revealed .char {
+    transform: none;
+    transition: transform 0.8s cubic-bezier(0.165, 0.84, 0.44, 1) calc(var(--i) * 0.05s);
+  }
+  /* The way back: last letter first, quicker, since it's scrolling away. */
+  .will-reveal .concealed .char {
+    transition: transform 0.45s cubic-bezier(0.55, 0, 0.85, 0.4) calc((var(--n) - var(--i)) * 0.025s);
+  }
+  .will-reveal .revealed.info > * {
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.4s ease-out, transform 0.4s ease-out;
+  }
+  .will-reveal .revealed.info > :nth-child(2) { transition-delay: 0.2s; }
+  .will-reveal .revealed.info > :nth-child(3) { transition-delay: 0.4s; }
+  .will-reveal .revealed.info > :nth-child(4) { transition-delay: 0.6s; }
+  .will-reveal .revealed.info > :nth-child(5) { transition-delay: 0.8s; }
+
+  /* The one snap point. Its snap-stop catches a flick from the hero; once
+     the page has come to rest inside the section the script turns it off
+     (.in-stack), so nothing pulls the page back, and on again above it. */
   .stack-start {
     position: absolute;
     top: 0;
@@ -162,159 +162,58 @@ const stackCss =
     pointer-events: none;
     scroll-snap-align: start;
     scroll-snap-stop: always;
-    scroll-margin-top: var(--stack-top);
   }
   .projects.in-stack .stack-start {
     scroll-snap-align: none;
   }
-  /* Safari treats proximity snapping like mandatory: with card 1's
-     marker off it pulled the page to the next snap point (About). So
-     inside the stack and below it, no snapping at all. */
+  /* Safari treats proximity snapping like mandatory: with the marker off
+     it pulled the page to the next snap point (About). So inside the
+     section and below it, no snapping at all. */
   :global(html:has(#projects.in-stack)) {
     scroll-snap-type: none;
   }
 
-  /* The section title, just above the pinned cards. Its box is the size
-     of a card and sticks like one, so it stays put through the stack and
-     leaves together with the cards; card 1's negative margin puts the
-     cards back where they'd be without it. */
-  .heading {
-    position: sticky;
-    top: var(--stack-top);
-    height: var(--stack-h);
-    max-width: 1150px;
-    margin: 0 auto var(--stack-gap);
-    pointer-events: none;
-  }
-  .heading + .card {
-    margin-top: calc(-1 * (var(--stack-h) + var(--stack-gap)));
-  }
-  h2 {
-    position: absolute;
-    inset: auto 0 calc(100% + 4svh);
-    margin: 0;
-    text-align: center;
-    font-size: clamp(24px, min(2.8vw, 5svh), 40px);
-    font-weight: 700;
-    letter-spacing: -0.025em;
-    line-height: 1.1;
-    white-space: nowrap;
-  }
-
+  /* lvh: a phone's hiding address bar never uncovers the next slide. */
   .card {
     position: sticky;
-    top: var(--stack-top);
-    height: var(--stack-h);
-    max-width: 1150px;
-    margin: 0 auto var(--stack-gap);
-    perspective: 1200px;
+    top: 0;
+    height: 100vh;
+    height: 100lvh;
+    overflow: hidden;
+    background: var(--bg);
   }
-  /* The visible card: the thumbnail, full height at 4:5, on the left
-     (never more than 60% of the card), the text panel beside it; on
-     phones the thumbnail on top. Tilts back from its top edge as it
-     comes in. */
   .inner {
     position: relative;
-    display: grid;
-    grid-template-columns: min(var(--stack-h) * 0.8, 60%) 1fr;
+    display: block;
     height: 100%;
-    border-radius: clamp(24px, 3.5vw, 40px);
-    overflow: hidden;
-    isolation: isolate;
-    /* Panel colour: matched to the thumbnail's inner edge by the script
-       (--panel-x: its right edge, for computers; --panel-y: its bottom
-       edge, for phones), or set per project (background in
-       site.config.ts). Grey until then. */
-    --panel: var(--panel-x, #3d3d3d);
-    background: var(--panel);
+    /* The thumbnail's colour, carried across the screen: --panel-x from its
+       left edge (computers), --panel-y from its top edge (phones). Set by
+       the script; grey until then. */
+    background: var(--panel-x, #3d3d3d);
     transition: background-color 0.5s ease;
     color: #fff;
     text-decoration: none;
-    transform-origin: 50% 0;
-    backface-visibility: hidden;
-    will-change: transform;
-  }
-  @media (max-width: 899px) {
-    .inner {
-      --panel: var(--panel-y, #3d3d3d);
-      grid-template-columns: 1fr;
-      /* Thumbnail full width at 4:5; the panel takes the rest. When a
-         long title needs more room, the thumbnail gives way. */
-      grid-template-rows: minmax(0, calc(var(--card-w) * 1.25)) auto;
-    }
-  }
-  /* Short phones (e.g. 375 x 667, or an iPhone in Safari with its
-     bars): no room for a 4:5 thumbnail and the text, so the thumbnail
-     takes what the text leaves. The media still fills it (cover),
-     cropped top and bottom: keep the subject in the middle. */
-  @media (max-width: 899px) and (max-height: 740px) {
-    .inner {
-      grid-template-rows: minmax(0, 1fr) auto;
-    }
-    /* Smaller title and padding: more height for the thumbnail, so less crop. */
-    .inner .info {
-      padding: 18px 20px 20px;
-    }
-    .inner h3 {
-      font-size: clamp(22px, 6.4vw, 30px);
-    }
-  }
-  /* Darkens the card once the next one covers it. */
-  .dim {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    background: #000;
-    opacity: 0;
-    pointer-events: none;
   }
 
-  /* Thumbnail fills its side. A gradient overlay, clear to the panel's
-     grey, blends its inner edge into the panel: to the right on
-     computers, downwards on phones. No background of its own, so
-     contained media on short phones sits on the card's grey. */
+  /* The thumbnail, whole, on the right; its inner edge melts into the
+     slide's colour. */
   .thumb {
-    position: relative;
-    overflow: hidden;
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: min(80vh, 56vw);
     display: grid;
     place-items: center;
+    overflow: hidden;
+    mask-image: linear-gradient(to right, transparent, #000 22%);
   }
-  .thumb::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(to right, transparent 80%, var(--panel) 98%);
-    pointer-events: none;
-  }
-  @media (max-width: 899px) {
-    .thumb::after {
-      background: linear-gradient(transparent 80%, var(--panel) 98%);
-    }
-  }
-  /* The media stops 2px short of the edge that meets the panel, and
-     zooms (hover) from that edge, so the edge never moves. The card is
-     scaled while stacked, so the seam falls between pixels; the video,
-     drawn on its own GPU layer, is rounded outward there and would leave
-     a one-pixel line past the overlay. 2px short, that rounding lands
-     under the overlay's solid end. */
   .thumb img,
   .thumb video {
     position: absolute;
-    top: 0;
-    left: 0;
-    width: calc(100% - 2px);
+    inset: 0;
+    width: 100%;
     height: 100%;
     object-fit: cover;
-    transform-origin: 100% 50%;
     transition: transform 0.8s var(--ease);
-  }
-  @media (max-width: 899px) {
-    .thumb img,
-    .thumb video {
-      width: 100%;
-      height: calc(100% - 2px);
-      transform-origin: 50% 100%;
-    }
   }
   .inner:hover .thumb img,
   .inner:hover .thumb video,
@@ -331,108 +230,130 @@ const stackCss =
     -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.22);
   }
 
-  /* Text panel: everything sits at its bottom left. */
+  /* Text, top left. Title and summary share one size; the summary is dimmer. */
   .info {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    min-width: 0;
-    padding: clamp(20px, 3.8vw, 56px);
+    position: relative;
+    width: min(48vw, 860px);
+    padding: calc(var(--pad) * 1.2) var(--pad);
+    font-size: clamp(24px, 3.1vw, 56px);
+    letter-spacing: -0.025em;
+    line-height: 1.12;
   }
-  .company {
+  h3 {
+    margin: 0;
+    font-size: inherit;
+    font-weight: 600;
+    line-height: inherit;
+  }
+  .inner:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -6px;
+  }
+  .summary {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.72);
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: clamp(16px, 1.8vw, 28px) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .meta,
+  .tags {
+    font-size: clamp(13px, 1.05vw, 16px);
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.3;
+  }
+  .tags li {
+    padding: 5px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 999px;
+  }
+  /* Hovering the slide: the hero role's underline draws and the arrow nudges. */
+  .details {
+    margin: clamp(10px, 1.2vw, 18px) 0 0;
+    font-size: clamp(16px, 1.3vw, 20px);
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.4;
+  }
+  .details > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    padding: 8px 0;
+  }
+  .label {
+    background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat;
+    transition: background-size 0.3s var(--ease);
+  }
+  .details svg {
+    width: 1.1em;
+    height: 1.1em;
+    transition: transform 0.3s var(--ease);
+  }
+  .inner:hover .label,
+  .inner:focus-visible .label {
+    background-size: 100% 1.5px;
+  }
+  .inner:hover .details svg,
+  .inner:focus-visible .details svg {
+    transform: translate(2px, -2px);
+  }
+  /* Company, star, year. */
+  .meta {
     display: flex;
     align-items: center;
-    gap: clamp(8px, 0.8vw, 12px);
-    margin: 0;
-    font-size: clamp(13px, 1.4vw, 20px);
-    font-weight: 600;
+    gap: 0.9em;
+    margin: 0 0 clamp(12px, 1.3vw, 20px);
   }
   /* The hero's star, with a thicker line so it holds up this small. */
-  .company :global(.badge) {
-    width: clamp(16px, 1.6vw, 22px);
+  .meta :global(.badge) {
+    width: 1em;
     flex: none;
     overflow: visible;
     color: var(--accent);
   }
-  .company :global(.badge path) {
+  .meta :global(.badge path) {
     stroke-width: 3;
   }
-  h3 {
-    margin: clamp(4px, 0.6vw, 8px) 0 0;
-    font-size: clamp(26px, 3.9vw, 56px);
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.08;
-  }
-  /* Hover: an underline draws under the title. */
-  h3 span {
-    background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat;
-    transition: background-size 0.4s var(--ease);
-  }
-  .inner:hover h3 span,
-  .inner:focus-visible h3 span {
-    background-size: 100% 2px;
-  }
-  .summary {
-    margin: clamp(10px, 1.4vw, 20px) 0 0;
-    max-width: 40ch;
-    font-size: clamp(13px, 1.25vw, 18px);
-    line-height: 1.45;
-    color: rgba(255, 255, 255, 0.8);
-  }
-  .results {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-    margin: clamp(10px, 1.4vw, 20px) 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: clamp(12px, 1.1vw, 16px);
-    font-weight: 600;
-    color: var(--accent);
-  }
-  .results li + li::before {
-    content: "•";
-    margin-right: 12px;
-    color: rgba(255, 255, 255, 0.6);
-  }
 
-  /* Phones and small screens: type sized to the screen width, larger
-     than the desktop clamps give at this width. */
+  /* Phones and small screens: title on two lines, text above the thumbnail. */
   @media (max-width: 899px) {
-    .info {
-      padding: clamp(20px, 6vw, 40px);
-    }
-    .company {
-      font-size: clamp(14px, 4.2vw, 20px);
-    }
-    .company :global(.badge) {
-      width: clamp(16px, 4.8vw, 22px);
+    .opener {
+      padding-top: 13svh;
     }
     h2 {
-      font-size: clamp(22px, min(6.6vw, 4svh), 36px);
-      bottom: calc(100% + 2.6svh);
+      font-size: min(21vw, 15svh);
     }
-    h3 {
-      margin-top: clamp(4px, 1.4vw, 8px);
-      font-size: clamp(28px, 8.4vw, 48px);
+    .word {
+      display: block;
     }
-    .summary {
-      margin-top: clamp(8px, 2.6vw, 16px);
-      font-size: clamp(14px, 4.2vw, 18px);
+    .inner {
+      background: var(--panel-y, #3d3d3d);
     }
-    .results {
-      margin-top: clamp(8px, 2.6vw, 16px);
-      font-size: clamp(13px, 3.8vw, 16px);
+    .thumb {
+      inset: auto 0 0;
+      width: auto;
+      height: min(125vw, 70%);
+      mask-image: linear-gradient(transparent, #000 22%);
+    }
+    .info {
+      width: auto;
+      padding-top: 24px;
     }
   }
 
-  /* Pager, left of the cards: shows which card is in front, and jumps to
-     one. Shown while the stack fills the screen, computers only. */
+  /* Pager on the right edge: shows which slide is in front, and jumps to
+     one. Shown while the slides fill the screen, computers only. */
   .pager {
     position: fixed;
     top: 50%;
-    left: max(12px, calc((100vw - var(--card-w)) / 2 - 56px));
+    right: 16px;
     z-index: 5;
     display: flex;
     flex-direction: column;
@@ -447,10 +368,6 @@ const stackCss =
     opacity: 1;
     visibility: visible;
     transition: opacity 0.35s ease;
-  }
-  :global(html.pt-on:not(.pt-deck)) .pager {
-    opacity: 0;
-    visibility: hidden;
   }
   .pager button {
     display: block;
@@ -467,20 +384,15 @@ const stackCss =
     display: block;
     height: 100%;
     border-radius: 3px;
-    background: rgba(255, 255, 255, 0.75);
+    background: #b0b0b0;
     transition: background-color 0.35s var(--ease);
   }
   .pager button[aria-current="true"] {
     height: 28px;
   }
-  .pager button[aria-current="true"]::before {
-    background: var(--accent);
-  }
+  .pager button[aria-current="true"]::before,
   .pager button:hover::before {
     background: #fff;
-  }
-  .pager button[aria-current="true"]:hover::before {
-    background: var(--accent);
   }
   .pager button:focus-visible {
     outline: 2px solid var(--accent);
@@ -498,12 +410,11 @@ const stackCss =
   // Stack driver. Everything is measured on load and (debounced) resize
   // only; on scroll nothing is read from the page but scrollY. One
   // passive scroll listener, throttled with requestAnimationFrame:
-  //  - fallback only (no animation-timeline): writes each card's
-  //    transform and dim, only when they change;
+  //  - fallback only (no animation-timeline): writes each card's blur
+  //    and opacity, only when they change;
   //  - plays the front card's video, pauses the others;
-  //  - entering from the hero: lands on card 1 (entry lock, and a clamp
-  //    while the particle transition plays);
-  //  - turns the card-1 snap marker off once at rest inside the stack.
+  //  - turns the title's snap marker off once at rest inside the stack;
+  //  - reveals the title and each slide's text when they come into view.
   const section = document.querySelector<HTMLElement>("#projects");
   const marker = section?.querySelector<HTMLElement>(".stack-start");
   const cards = [...(section?.querySelectorAll<HTMLElement>(".card") ?? [])];
@@ -511,63 +422,38 @@ const stackCss =
   if (section && marker && cards.length) {
     const N = cards.length;
     const d = section.dataset;
-    const TILT = Number(d.tilt);
-    const SHRINK = Number(d.shrink);
-    const DIM = Number(d.dim);
-    const TRANSITION = d.transition === "1";
+    const BLUR = Number(d.blur);
     const forceFallback = new URLSearchParams(location.search).has("nosda");
     const sda = !forceFallback && CSS.supports("animation-timeline: view()");
     if (forceFallback) section.classList.add("nosda");
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const root = document.documentElement;
     const inners = cards.map((c) => c.querySelector<HTMLElement>(".inner")!);
-    const dims = cards.map((c) => c.querySelector<HTMLElement>(".dim")!);
     const videos = cards.map((c) => c.querySelector("video"));
     const pagerButtons = [...section.querySelectorAll<HTMLButtonElement>(".pager button")];
 
     // ---- Measure (load and resize only) --------------------------------
     let vh = window.innerHeight;
-    let stickTop = 0; // pin offset, px
-    let svh = vh / 100; // 1svh in px
-    let tops: number[] = []; // each card's static top, page px
     let pinY: number[] = []; // scrollY at which each card pins
-    let stackStart = 0; // scrollY with card 1 at its pinned spot
+    let stackStart = 0; // scrollY with the title at rest
     const measure = () => {
       vh = window.innerHeight;
-      stickTop = parseFloat(getComputedStyle(cards[0]).top) || 0;
-      // 1svh in px, from a probe (the pin offset differs on phones).
-      const probe = document.createElement("div");
-      probe.style.cssText = "position:absolute;top:0;height:100svh;width:0;visibility:hidden";
-      document.body.append(probe);
-      svh = probe.getBoundingClientRect().height / 100 || vh / 100;
-      probe.remove();
       cards.forEach((c) => (c.style.position = "static"));
-      tops = cards.map((c) => c.getBoundingClientRect().top + window.scrollY);
+      pinY = cards.map((c) => c.getBoundingClientRect().top + window.scrollY);
       cards.forEach((c) => (c.style.position = ""));
-      pinY = tops.map((t) => t - stickTop);
-      stackStart = marker.getBoundingClientRect().top + window.scrollY - stickTop;
+      stackStart = marker.getBoundingClientRect().top + window.scrollY;
     };
 
     // ---- Fallback motion ----------------------------------------------
-    // e: how far a card has come in, 0 with its top at the bottom of the
-    // screen, 1 at its pinned spot; the card underneath follows the next
-    // card's e. Only cards whose values changed are written.
-    const lastT = cards.map(() => "");
-    const lastD = cards.map(() => "");
+    // n: how far the next card has come in, 0 with its top at the bottom
+    // of the screen, 1 when it covers this one.
+    const lastN = cards.map(() => -1);
     const layout = (y: number) => {
-      const span = vh - stickTop;
-      const e = tops.map((t) => Math.min(1, Math.max(0, (y + vh - t) / span)));
-      for (let i = 0; i < N; i++) {
-        let t = "none";
-        let o = "0";
-        if (!reduced.matches) {
-          const k = 1 - e[i];
-          const n = i < N - 1 ? e[i + 1] : 0;
-          t = `translate3d(0,${(k * 4 * svh).toFixed(1)}px,0) rotateX(${(k * TILT).toFixed(2)}deg) scale(${(1 - (1 - SHRINK) * n).toFixed(4)})`;
-          o = (DIM * n).toFixed(3);
-        }
-        if (t !== lastT[i]) inners[i].style.transform = lastT[i] = t;
-        if (o !== lastD[i]) dims[i].style.opacity = lastD[i] = o;
+      for (let i = 0; i < N - 1; i++) {
+        const n = reduced.matches ? 0 : Math.min(1, Math.max(0, (y + vh - pinY[i + 1]) / vh));
+        if (n === lastN[i]) continue;
+        lastN[i] = n;
+        inners[i].style.filter = n ? `blur(${(BLUR * n).toFixed(2)}px)` : "";
+        inners[i].style.opacity = n ? (1 - n).toFixed(3) : "";
       }
     };
 
@@ -576,7 +462,7 @@ const stackCss =
     let front = -1;
     let inView = false;
     const frontAt = (y: number) => {
-      const half = (vh - stickTop) / 2;
+      const half = vh / 2;
       let f = 0;
       for (let i = 1; i < N; i++) if (y >= pinY[i] - half) f = i;
       return f;
@@ -597,7 +483,7 @@ const stackCss =
     // ---- Panel colour from the thumbnail ---------------------------------
     // Once a card's image (or its video's poster, or first frame) has
     // loaded, average the colour along the part of its edge that meets
-    // the panel: the right edge on computers, the bottom edge on phones,
+    // the slide's colour: the left edge on computers, the top edge on phones,
     // as cropped by object-fit: cover in a 4:5 box. Very light colours are
     // darkened, so the white text stays readable. Runs once per card.
     const S = 32;
@@ -634,20 +520,19 @@ const stackCss =
         let opaque = 0;
         for (let k = 3; k < data.length; k += 4) opaque += data[k];
         if (!opaque) return false; // drew nothing (frame not ready)
-        const right: number[] = [], bottom: number[] = [];
+        const left: number[] = [], top: number[] = [];
         for (let k = 0; k < S; k++) {
-          right.push(k * S + S - 1, k * S + S - 2);
-          bottom.push((S - 1) * S + k, (S - 2) * S + k);
+          left.push(k * S, k * S + 1);
+          top.push(k, S + k);
         }
-        inner.style.setProperty("--panel-x", average(data, right));
-        inner.style.setProperty("--panel-y", average(data, bottom));
+        inner.style.setProperty("--panel-x", average(data, left));
+        inner.style.setProperty("--panel-y", average(data, top));
         return true;
       } catch {
         return true; // cross-origin or not decodable: keep the grey, stop trying
       }
     };
     inners.forEach((inner, i) => {
-      if (inner.dataset.panel) return; // colour set in site.config.ts
       const img = inner.querySelector<HTMLImageElement>(".thumb img");
       const video = videos[i];
       if (img) {
@@ -678,59 +563,42 @@ const stackCss =
       }
     });
 
-    // ---- Entering from the hero ----------------------------------------
-    // 1. Entry lock (backs up the marker's snap-stop, which some browsers
-    //    ignore during momentum): a flick that crosses from above the
-    //    stack to past stackStart + 0.35 of a screen within one gesture
-    //    (within 700ms, no touchend or wheel pause in between) is put back
-    //    on card 1, once. Released until back above the stack, or after
-    //    700ms without scrolling.
-    // 2. Clamp: while the particle transition plays (html.pt-on without
-    //    pt-deck) the page can't go past card 1; scrolling up is fine, so
-    //    the fly-back still runs. Released once pt-deck is added.
-    // Never for anchor or menu links, never under reduced motion.
-    let above = window.scrollY < stackStart - 2;
-    let armed = above;
-    let leftAt = 0;
-    let gestureBreak = false;
-    let lastWheel = 0;
-    let navigating = false;
-    let idleTimer = 0;
-    let ptOn = root.classList.contains("pt-on");
-    let ptDeck = root.classList.contains("pt-deck");
-    new MutationObserver(() => {
-      ptOn = root.classList.contains("pt-on");
-      ptDeck = root.classList.contains("pt-deck");
-    }).observe(root, { attributes: true, attributeFilter: ["class"] });
-    const toCard1 = () => window.scrollTo({ top: stackStart, behavior: "instant" });
+    // ---- Reveals --------------------------------------------------------
+    // The title: shown while all of it is above a line 20% up from the
+    // bottom of the screen, dropped again when it sinks below that line. (The
+    // huge top margin: scrolling on past the title doesn't count as leaving.)
+    // A slide's text: once, when its top is 100px up from the bottom.
+    if (!reduced.matches) {
+      const heading = section.querySelector<HTMLElement>("h2")!;
+      const chars = heading.querySelectorAll<HTMLElement>(".char");
+      chars.forEach((c, i) => c.style.setProperty("--i", String(i)));
+      heading.style.setProperty("--n", String(chars.length - 1));
+      section.classList.add("will-reveal");
+      new IntersectionObserver(
+        ([e]) => {
+          const shown = heading.classList.contains("revealed");
+          if (e.intersectionRatio >= 0.99 === shown) return;
+          heading.classList.toggle("revealed", !shown);
+          heading.classList.toggle("concealed", shown);
+        },
+        { rootMargin: "99999px 0px -20%", threshold: 0.99 },
+      ).observe(heading);
+      const texts = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            if (!e.isIntersecting) continue;
+            e.target.classList.add("revealed");
+            texts.unobserve(e.target);
+          }
+        },
+        { rootMargin: "0px 0px -100px" },
+      );
+      section.querySelectorAll(".info").forEach((el) => texts.observe(el));
+    }
 
-    const entry = (y: number) => {
-      if (y < stackStart - 2) {
-        above = true;
-        armed = true;
-        gestureBreak = false;
-        return;
-      }
-      if (navigating || reduced.matches) return;
-      if (TRANSITION && ptOn && !ptDeck && y > stackStart + 2) {
-        toCard1(); // the transition is still playing: hold card 1
-        return;
-      }
-      if (!armed) return;
-      const now = performance.now();
-      if (above) {
-        above = false;
-        leftAt = now;
-      }
-      if (y > stackStart + 0.35 * vh) {
-        armed = false;
-        if (now - leftAt < 700 && !gestureBreak) toCard1();
-      }
-    };
-
-    // ---- Card-1 snap marker --------------------------------------------
+    // ---- Title snap marker --------------------------------------------
     // On while above the stack (it stops a flick from the hero), off once
-    // the page has come to rest inside it, so scrolling on from card 1
+    // the page has come to rest inside it, so scrolling on from there
     // is never pulled back.
     let inStack: boolean | null = null;
     const setInStack = (on: boolean) => {
@@ -752,7 +620,6 @@ const stackCss =
       queued = false;
       const y = window.scrollY;
       if (y < stackStart - 2) setInStack(false);
-      entry(y);
       if (!sda) layout(y);
       const f = frontAt(y);
       if (f !== front) {
@@ -771,11 +638,6 @@ const stackCss =
       "scroll",
       () => {
         queue();
-        clearTimeout(idleTimer);
-        idleTimer = window.setTimeout(() => {
-          navigating = false;
-          if (!above) armed = false; // 700ms without scrolling: gesture over
-        }, 700);
         if (!hasScrollEnd) {
           clearTimeout(restTimer);
           restTimer = window.setTimeout(rested, 150);
@@ -783,29 +645,6 @@ const stackCss =
       },
       { passive: true },
     );
-    window.addEventListener("touchend", () => !above && (gestureBreak = true), { passive: true });
-    window.addEventListener("touchstart", () => (navigating = false), { passive: true });
-    window.addEventListener(
-      "wheel",
-      () => {
-        const now = performance.now();
-        if (now - lastWheel > 200 && !above) gestureBreak = true; // a pause: new gesture
-        lastWheel = now;
-        navigating = false;
-      },
-      { passive: true },
-    );
-    // Anchor links (nav, menu, "See My Projects") and hash changes scroll
-    // on their own: leave them alone.
-    document.addEventListener(
-      "click",
-      (e) => {
-        if ((e.target as Element | null)?.closest?.('a[href*="#"]')) navigating = true;
-      },
-      { capture: true, passive: true },
-    );
-    window.addEventListener("hashchange", () => (navigating = true));
-
     // ---- Pager ---------------------------------------------------------
     // Shown while the stack crosses the middle of the screen; a dot
     // scrolls to its card's pinned spot.
@@ -814,7 +653,6 @@ const stackCss =
     }).observe(section.querySelector(".stack")!);
     pagerButtons.forEach((b, i) =>
       b.addEventListener("click", () => {
-        navigating = true;
         window.scrollTo({ top: pinY[i], behavior: reduced.matches ? "auto" : "smooth" });
       }),
     );
@@ -822,7 +660,7 @@ const stackCss =
     let resizeTimer = 0;
     const relayout = () => {
       measure();
-      lastT.fill("");
+      lastN.fill(-1);
       queue();
     };
     window.addEventListener("resize", () => {
@@ -833,9 +671,7 @@ const stackCss =
     reduced.addEventListener("change", relayout);
 
     measure();
-    above = window.scrollY < stackStart - 2;
-    armed = above;
-    setInStack(!above);
+    setInStack(window.scrollY >= stackStart - 2);
     update();
   }
 </script>

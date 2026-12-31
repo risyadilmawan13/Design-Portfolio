@@ -70,55 +70,30 @@ export const site = {
         { name: "Advotics", logo: "/images/logos/advotics.svg", height: 20 },
       ],
     },
-    cta: { label: "See My Projects", href: "#projects" },
+    cta: { label: "See My Projects", href: "#projects", scroll: 1.4 }, // scroll: seconds to glide there
     object: true, // the rotating wireframe object; false to hide
   },
 
-  // ---- Hero to Projects transition ----------------------------
-  // Scrolling down past the hero, the hero fades while the object keeps
-  // turning, its points pour down onto the outline of the first project
-  // card, then the cards fade in. Scrolling back up, the points fly back
-  // into the hero object. Times in seconds.
-  projectsTransition: {
-    enabled: true, // false: no particle flight, the cards are always shown
-    trigger: 0.15, // starts once you scroll this share of the screen height
-    fade: 0.45, // hero text and backdrop fade out; points start leaving part way in
-    assemble: 1.3, // points pour onto the card outline
-    reveal: 0.6, // cards fade in while the points fade out
-    back: 1.1, // scrolling back up: points fly back into the hero object
-    content: 0.9, // then the hero's text fades back in
-  },
-
-  // ---- Projects stack ------------------------------------------
-  // Each project card pins at the same spot near the top while the next
-  // one slides up over it: the incoming card starts tilted back and
-  // flattens as it arrives; the card underneath shrinks and darkens.
-  // Sizes in svh (a share of the screen height).
+  // ---- Projects slides -----------------------------------------
+  // One full-screen slide per project. Each sticks while the next slides
+  // over it; the one underneath blurs and fades to black.
   projectsStack: {
-    top: 20, // where the cards pin, from the top of the screen (svh)
-    height: 68, // card height (svh)
-    topPhone: 13, // the same two on screens under 900px wide
-    heightPhone: 76,
-    gap: 18, // scroll between one card pinning and the next (svh)
-    tilt: 28, // how far an incoming card leans back (degrees)
-    shrink: 0.92, // size of the card underneath once covered
-    dim: 0.55, // how dark the card underneath gets (0..1)
+    blur: 10, // blur of a covered slide, px
   },
 
   // ---- Projects -----------------------------------------------
-  projectsHeading: "Featured Projects", // title above the cards
+  projectsHeading: "Featured Projects", // giant title above the slides
+  projectsDetails: "Details", // link text on each slide
   // The cards are in src/projects.json: edit them there, or in the browser
   // (npm run dev, then "Edit cards" on the home page). The fields:
-  // Shown as a stack of large landscape cards, in this order: each one pins near the top and the next slides up over it. Each card is split: the thumbnail on the left half (the top on phones), the text on a grey panel beside it.
-  // thumbnail: an image or .mp4 in /public/images/, cropped to fill its
-  //   half of the card: about 4:5 on computers, 4:5 on phones too, so
-  //   keep the subject in the middle (around 1200 x 1500 px).
-  //   Leave empty ("") to show a plain card until you add one.
+  // Shown as full-screen slides, in this order: each one sticks and the next slides over it. Text top left, thumbnail on the right (at the bottom on phones).
+  // thumbnail: an image or .mp4 in /public/images/, about 4:5 (around
+  //   1200 x 1500 px), subject in the middle.
+  //   Leave empty ("") to show a plain slide until you add one.
   // poster: for a video thumbnail, a still of its first frame (WebP),shown until the video plays. Optional.
   // summary: a line under the title. Leave empty ("") to hide it.
-  // result: the outcome in green under the summary; a list (["+18% conversion", "-5% bounce"]) is shown with dots between. Optional.
-  // background: the text panel's colour (e.g. "#1f5f3a"). Optional: left out, it's matched to the thumbnail's edge so the two run together.
-  // href: where the card links. A case study page is a Markdown file in
+  // tags: outlined labels under the summary (["Fintech", "0 to 1"]). Optional.
+  // href: where the slide links. A case study page is a Markdown file in
   //   src/case-studies/ (one per project), shown at /work/<file name>/.
   projects: projects as {
     year: string;
@@ -126,9 +101,8 @@ export const site = {
     company: string;
     thumbnail: string;
     poster?: string;
-    background?: string;
     summary: string;
-    result?: string | string[];
+    tags?: string[];
     href: string;
   }[],
 
@@ -164,7 +138,7 @@ export const site = {
     text: "#ffffff", // main text
     muted: "#a3a3a3", // secondary text
     border: "rgba(255, 255, 255, 0.16)", // thin lines
-    accent: "#1effb8", // green: wireframe cube, stars, braces, results
+    accent: "#1effb8", // green: wireframe cube, stars, braces
     // Soft grainy glow behind the hero. Kept faint so text stays readable.
     glowA: "#1effb8", 
     glowB: "#97d9ff", 
