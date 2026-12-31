@@ -14,6 +14,7 @@
 // particle transition (WireObject.astro) pours onto its outline; the
 // stack then fades in (html.pt-deck).
 import { site } from "../site.config";
+import Star from "./Star.astro";
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const src = (path: string) => (path.startsWith("/") ? base + path : path);
 const total = site.projects.length;
@@ -47,7 +48,7 @@ const stackCss =
 <section
   id="projects"
   class="projects"
-  aria-label="Projects"
+  aria-labelledby="projects-title"
   style={`--top-d:${st.top}svh;--top-m:${st.topPhone}svh;--h-d:${st.height}svh;--h-m:${st.heightPhone}svh;--stack-gap:${st.gap}svh;--stack-tilt:${st.tilt}deg;--stack-shrink:${st.shrink};--stack-dim:${st.dim}`}
   data-tilt={st.tilt}
   data-shrink={st.shrink}
@@ -57,6 +58,7 @@ const stackCss =
   <div class="stack" style={`timeline-scope:${names.join(",")}`}>
     {/* Where card 1 sits pinned: the one snap point of the stack. */}
     <span class="stack-start" aria-hidden="true"></span>
+    <div class="heading"><h2 id="projects-title">{site.projectsHeading}</h2></div>
     {site.projects.map((p, i) => (
       <article class="card" data-index={i} style={`view-timeline-name:${names[i]}`}>
         <a class="inner" href={src(p.href)} data-panel={p.background || undefined} style={p.background ? `--panel-x:${p.background};--panel-y:${p.background}` : undefined}>
@@ -70,8 +72,8 @@ const stackCss =
             )}
           </div>
           <div class="info">
-            <p class="company"><i class="badge" aria-hidden="true"></i>{p.company}</p>
-            <h2><span>{p.title}</span></h2>
+            <p class="company"><Star class="badge" />{p.company}</p>
+            <h3><span>{p.title}</span></h3>
             {p.summary && <p class="summary">{p.summary}</p>}
             {results(p.result).length > 0 && (
               <ul class="results">
@@ -172,6 +174,33 @@ const stackCss =
     scroll-snap-type: none;
   }
 
+  /* The section title, just above the pinned cards. Its box is the size
+     of a card and sticks like one, so it stays put through the stack and
+     leaves together with the cards; card 1's negative margin puts the
+     cards back where they'd be without it. */
+  .heading {
+    position: sticky;
+    top: var(--stack-top);
+    height: var(--stack-h);
+    max-width: 1150px;
+    margin: 0 auto var(--stack-gap);
+    pointer-events: none;
+  }
+  .heading + .card {
+    margin-top: calc(-1 * (var(--stack-h) + var(--stack-gap)));
+  }
+  h2 {
+    position: absolute;
+    inset: auto 0 calc(100% + 4svh);
+    margin: 0;
+    text-align: center;
+    font-size: clamp(24px, min(2.8vw, 5svh), 40px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
   .card {
     position: sticky;
     top: var(--stack-top);
@@ -226,7 +255,7 @@ const stackCss =
     .inner .info {
       padding: 18px 20px 20px;
     }
-    .inner h2 {
+    .inner h3 {
       font-size: clamp(22px, 6.4vw, 30px);
     }
   }
@@ -318,13 +347,17 @@ const stackCss =
     font-size: clamp(13px, 1.4vw, 20px);
     font-weight: 600;
   }
-  .badge {
-    width: clamp(10px, 1vw, 14px);
-    aspect-ratio: 1;
+  /* The hero's star, with a thicker line so it holds up this small. */
+  .company :global(.badge) {
+    width: clamp(16px, 1.6vw, 22px);
     flex: none;
-    background: var(--accent);
+    overflow: visible;
+    color: var(--accent);
   }
-  h2 {
+  .company :global(.badge path) {
+    stroke-width: 3;
+  }
+  h3 {
     margin: clamp(4px, 0.6vw, 8px) 0 0;
     font-size: clamp(26px, 3.9vw, 56px);
     font-weight: 700;
@@ -332,12 +365,12 @@ const stackCss =
     line-height: 1.08;
   }
   /* Hover: an underline draws under the title. */
-  h2 span {
+  h3 span {
     background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat;
     transition: background-size 0.4s var(--ease);
   }
-  .inner:hover h2 span,
-  .inner:focus-visible h2 span {
+  .inner:hover h3 span,
+  .inner:focus-visible h3 span {
     background-size: 100% 2px;
   }
   .summary {
@@ -373,10 +406,14 @@ const stackCss =
     .company {
       font-size: clamp(14px, 4.2vw, 20px);
     }
-    .badge {
-      width: clamp(10px, 3vw, 14px);
+    .company :global(.badge) {
+      width: clamp(16px, 4.8vw, 22px);
     }
     h2 {
+      font-size: clamp(22px, min(6.6vw, 4svh), 36px);
+      bottom: calc(100% + 2.6svh);
+    }
+    h3 {
       margin-top: clamp(4px, 1.4vw, 8px);
       font-size: clamp(28px, 8.4vw, 48px);
     }

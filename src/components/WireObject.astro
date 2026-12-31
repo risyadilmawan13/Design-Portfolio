@@ -25,10 +25,14 @@ import { site } from "../site.config";
 <style>
   .wire-object {
     position: relative;
-    width: clamp(220px, 26vw, 340px);
+    /* Shrinks on short screens so the logos and the button below still fit. */
+    width: clamp(120px, 74svh - var(--rest, 325px), clamp(220px, 26vw, 340px));
     aspect-ratio: 1;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+  }
+  @media (max-width: 640px) {
+    .wire-object { --rest: 305px; }
   }
   /* One full-screen layer (moved to <body> by the script). In the hero the
      points follow this box; during the transition they fly over the page. */

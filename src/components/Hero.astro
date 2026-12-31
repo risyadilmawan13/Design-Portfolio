@@ -3,6 +3,7 @@ import { site } from "../site.config";
 import WireObject from "./WireObject.astro";
 import Star from "./Star.astro";
 const { hero } = site;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 
 <section id="top" class="hero screen">
@@ -24,23 +25,41 @@ const { hero } = site;
   <div class="container hero-inner">
     <div class="center">
       {hero.object && <WireObject />}
-      <h1>{hero.greeting}</h1>
-      <p class="role">
-        {hero.rolePrefix}{" "}
-        <button class="type" type="button" data-roles={JSON.stringify(hero.roles)} data-auto={hero.autoShuffle} aria-label={`${hero.roles[0].label}. Show next role`}>
-          <span class="slot"><span class="typed">{hero.roles[0].label}</span>{hero.roles.map((r) => <span class="ghost" aria-hidden="true">{r.label}</span>)}</span>
-          <svg class="cycle" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-      </p>
-      <p class="intro">
-        {hero.intro.map((line) => <span>{line}</span>)}
-      </p>
+      <div class="lead">
+        <p>{hero.greeting}</p>
+        <p class="role">
+          {hero.rolePrefix}{" "}
+          <button class="type" type="button" data-roles={JSON.stringify(hero.roles)} data-auto={hero.autoShuffle} aria-label={`${hero.roles[0].label}. Show next role`}>
+            <span class="slot draw"><span class="typed">{hero.roles[0].label}</span>{hero.roles.map((r) => <span class="ghost" aria-hidden="true">{r.label}</span>)}</span>
+            <svg class="cycle" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+        </p>
+      </div>
+      <h1 class="intro">
+        {/* A word joiner after each hyphen keeps "e-commerce" on one line. */}
+        {hero.intro.map((line) => <span>{line.replaceAll("-", "-\u2060")}</span>)}
+      </h1>
+      {hero.companies.items.length > 0 && (
+        <div class="companies">
+          <p id="companies-label">{hero.companies.label}</p>
+          <div class="marquee" style={`--loop: ${hero.companies.loop}s`}>
+            {/* Twice, so the loop has no gap; the copy is hidden from screen readers. */}
+            {[false, true].map((copy) => (
+              <ul role="list" aria-labelledby="companies-label" aria-hidden={copy ? "true" : undefined}>
+                {hero.companies.items.map((c) => (
+                  <li><img src={`${base}${c.logo}`} alt={copy ? "" : c.name} style={`--h: ${c.height}px`} /></li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
 
     <a class="cta" href={hero.cta.href}>
-      <span class="draw">{hero.cta.label}</span>
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M12 4v15m0 0-6-6m6 6 6-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+      <span>{hero.cta.label}</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 4v15m0 0-6-6m6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
     </a>
   </div>
@@ -71,20 +90,22 @@ const { hero } = site;
     transition: opacity calc(var(--pt-glow, 1.1s) * 0.7) ease 0.4s;
   }
   /* filter + translate, so they don't fight the entrance animation. */
-  .center > :not(.wire-object),
-  .cta {
+  .center > :not(.wire-object) {
     transition: filter 0.7s var(--ease), translate 0.7s var(--ease);
   }
-  .center > .role { transition-delay: 0.1s; }
-  .center > .intro { transition-delay: 0.18s; }
-  .cta { transition-delay: 0.26s; }
+  .hero-inner > .cta {
+    transition: filter 0.7s var(--ease) 0.26s, translate 0.7s var(--ease) 0.26s,
+      background-color 0.2s var(--ease), border-color 0.2s var(--ease), scale 0.15s var(--ease);
+  }
+  .center > .intro { transition-delay: 0.1s; }
+  .center > .companies { transition-delay: 0.18s; }
   :global(html.pt-hide-glow) .backdrop,
   :global(html.pt-hide-glow) .hero :global(.star) {
     opacity: 0;
     transition: none;
   }
   :global(html.pt-hide-text) .center > :not(.wire-object),
-  :global(html.pt-hide-text) .cta {
+  :global(html.pt-hide-text) .hero-inner > .cta {
     filter: opacity(0);
     translate: 0 8px;
     transition: none;
@@ -180,6 +201,7 @@ const { hero } = site;
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
+    gap: 36px;
     padding-top: clamp(32px, 6vh, 72px);
     padding-bottom: clamp(32px, 6vh, 64px);
   }
@@ -198,35 +220,47 @@ const { hero } = site;
   .center > :nth-child(3) { animation-delay: 0.18s; }
   .center > :nth-child(4) { animation-delay: 0.26s; }
 
+  /* As wide as the current role, so the underline and the icon follow the
+     word; the script eases the width to the next role's. */
   .slot {
+    position: relative;
     display: inline-grid;
-    text-align: center;
+    grid-template-columns: minmax(0, 1fr);
+    text-align: left;
+    transition: width 0.6s var(--ease), background-size 0.3s var(--ease);
   }
   .slot > * {
     grid-area: 1 / 1;
   }
-  /* The scrambling text never widens the pill: its width comes from the
-     invisible copies of every role (.ghost) only. */
+  /* The scrambling text never widens the line: the width comes from the
+     invisible copy of the role (.ghost), one per role to measure. */
   .typed {
     contain: inline-size;
-    overflow: hidden;
+    overflow-x: clip; /* sideways only, so the tails of g and y show */
     white-space: nowrap;
   }
   .ghost {
     visibility: hidden;
+    justify-self: start; /* its own width, not stretched to the slot */
+  }
+  .ghost ~ .ghost {
+    position: absolute;
   }
 
-  h1 {
-    font-size: clamp(32px, 3.4vw, 48px);
-    font-weight: 700;
-    letter-spacing: -0.025em;
-    line-height: 1.1;
-    margin: clamp(12px, 2vh, 24px) 0 clamp(14px, 2vh, 20px);
-  }
-  .role {
-    font-size: clamp(17px, 1.4vw, 20px);
-    margin: 0 0 clamp(16px, 2.4vh, 24px);
+  /* The greeting and the role: one small line above the headline. */
+  .lead {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.25em;
+    margin-top: clamp(4px, 1vh, 12px);
+    font-size: clamp(16px, 1.3vw, 19px);
+    line-height: 1.5;
+    color: var(--muted);
     white-space: nowrap;
+  }
+  .lead p {
+    margin: 0;
   }
   .brace {
     color: var(--accent);
@@ -236,31 +270,26 @@ const { hero } = site;
      see the next role. */
   .type {
     font: inherit;
-    font-weight: 600;
-    color: inherit;
+    color: var(--text);
     white-space: nowrap;
+    position: relative;
     display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 14px;
-    margin: 0 4px;
-    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    padding: 10px 0;
+    border: 0;
+    background: none;
     cursor: pointer;
-    transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.15s var(--ease);
   }
-  .type:hover {
-    background: color-mix(in srgb, var(--accent) 22%, transparent);
-    border-color: var(--accent);
+  .type:hover .slot,
+  .type:focus-visible .slot {
+    background-size: 100% 1.5px;
   }
-  .type:active {
-    transform: scale(0.97);
-  }
+  /* Hangs off the end of the word, so the text itself stays centred. */
   .cycle {
-    display: inline-block;
-    margin-left: 6px;
-    vertical-align: -0.1em;
+    position: absolute;
+    left: calc(100% + 0.5em);
+    top: calc(50% - 0.425em);
+    width: 0.85em;
+    height: 0.85em;
     color: var(--accent);
     transition: transform 0.5s var(--ease);
   }
@@ -291,15 +320,71 @@ const { hero } = site;
   @keyframes blink {
     50% { opacity: 0; }
   }
+  /* The headline. */
   .intro {
-    max-width: 640px;
-    font-size: clamp(16px, 1.3vw, 19px);
-    line-height: 1.5;
-    color: var(--muted);
+    max-width: 1000px;
+    font-size: clamp(42px, min(3.75vw, 7svh), 54px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    text-wrap: balance;
     margin: 0;
   }
   .intro span {
     display: block;
+  }
+  .companies {
+    width: 100%;
+    max-width: 480px;
+    contain: inline-size; /* the long logo line never widens the hero */
+    margin-top: clamp(24px, 4.4vh, 40px);
+  }
+  .companies p {
+    margin: 0 0 14px;
+    font-size: 14px;
+    line-height: 1.2;
+    color: var(--muted);
+  }
+  /* A window with faded edges; the two copies slide left by exactly one
+     copy's width, then start over. Pauses under the mouse. */
+  .marquee {
+    display: flex;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+  }
+  .companies ul {
+    --gap: 40px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+    margin: 0;
+    padding: 0 var(--gap) 0 0;
+    list-style: none;
+    animation: drift var(--loop) linear infinite;
+  }
+  .marquee:hover ul {
+    animation-play-state: paused;
+  }
+  @keyframes drift {
+    to { transform: translateX(-100%); }
+  }
+  /* No motion: every logo in a still, wrapped row. */
+  @media (prefers-reduced-motion: reduce) {
+    .companies { max-width: 640px; }
+    .marquee { -webkit-mask-image: none; mask-image: none; }
+    .companies ul { flex: 1; flex-wrap: wrap; row-gap: 16px; justify-content: center; padding: 0; }
+    .companies ul[aria-hidden] { display: none; }
+  }
+  .companies li {
+    display: flex;
+  }
+  .companies img {
+    height: calc(var(--h) * var(--logo-scale, 1));
+    width: auto;
+    max-width: none;
+    opacity: 0.7;
   }
     /* Keep the line steady when the word is fully deleted. */
   .typed:empty::before {
@@ -308,27 +393,32 @@ const { hero } = site;
 
   .cta {
     display: inline-flex;
-    flex-direction: column;
     align-items: center;
-    gap: 14px;
-    min-height: 44px;
+    gap: 10px;
+    min-height: 46px;
+    padding: 0 22px;
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
     font-size: 17px;
-    font-weight: 700;
+    font-weight: 600;
     text-decoration: none;
     animation: enter 0.9s var(--ease) both 0.34s;
   }
-  .cta:hover .draw {
-    background-size: 100% 1.5px;
+  .cta:hover {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    border-color: var(--accent);
+  }
+  .cta:active {
+    scale: 0.97;
   }
   .cta svg {
-    animation: nudge 1.8s ease-in-out infinite;
-  }
-  .cta:hover svg {
     color: var(--accent);
+    animation: nudge 1.8s ease-in-out infinite;
   }
   @keyframes nudge {
     0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(5px); }
+    50% { transform: translateY(3px); }
   }
 
   /* Retro stars around the hero. */
@@ -339,9 +429,9 @@ const { hero } = site;
     animation: spin 18s linear infinite;
   }
   .hero :global(.s1) { width: 34px; top: 22%; left: 16%; }
-  .hero :global(.s2) { width: 22px; top: 62%; left: 24%; animation-duration: 24s; animation-direction: reverse; }
+  .hero :global(.s2) { width: 22px; top: 62%; left: 10%; animation-duration: 24s; animation-direction: reverse; }
   .hero :global(.s3) { width: 40px; top: 28%; right: 15%; animation-duration: 22s; }
-  .hero :global(.s4) { width: 20px; top: 70%; right: 22%; animation-direction: reverse; }
+  .hero :global(.s4) { width: 20px; top: 70%; right: 10%; animation-direction: reverse; }
   @keyframes spin {
     to { transform: rotate(360deg); }
   }
@@ -355,9 +445,14 @@ const { hero } = site;
     white-space: nowrap;
   }
 
-  @media (max-width: 640px) {
-    .role { white-space: normal; }
+  @media (max-width: 920px) {
+    .companies { --logo-scale: 0.8; }
+    .companies ul { --gap: 32px; }
     .hero :global(.s2), .hero :global(.s4) { display: none; }
+  }
+  @media (max-width: 640px) {
+    .hero-inner { gap: 20px; }
+    .intro { font-size: clamp(24px, 7.5vw, 42px); }
     .hero :global(.s1) { top: 14%; left: 8%; }
     .hero :global(.s3) { top: 16%; right: 8%; }
   }
@@ -470,6 +565,19 @@ const { hero } = site;
       surgeFrame = requestAnimationFrame(step);
     };
 
+    // Ease the word's box to the next role's width. In em, so it stays
+    // right when the font size changes with the window.
+    const slot = button.querySelector<HTMLElement>(".slot");
+    const ghosts = button.querySelectorAll<HTMLElement>(".ghost");
+    const fitTo = (i: number) => {
+      if (!slot || !ghosts[i]) return;
+      const px = parseFloat(getComputedStyle(slot).fontSize);
+      const em = (el: HTMLElement) => `${el.getBoundingClientRect().width / px}em`;
+      slot.style.width = em(slot);
+      void slot.offsetWidth; // start the transition from the current width
+      slot.style.width = em(ghosts[i]);
+    };
+
     const cycle = button.querySelector<SVGElement>(".cycle");
     const turnIcon = () => {
       if (reduce || !cycle) return;
@@ -488,6 +596,7 @@ const { hero } = site;
       index = (index + 1) % roles.length;
       const role = roles[index];
       scrambleTo(role.label);
+      fitTo(index);
       turnIcon();
       if (auto) button.setAttribute("aria-label", `${role.label}. Show next role`);
       else announce(role);

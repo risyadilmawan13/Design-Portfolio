@@ -30,8 +30,9 @@ export const site = {
 
   // ---- Hero ---------------------------------------------------
   hero: {
-    greeting: "Hi, I’m Risyad",
-    rolePrefix: "I’m a",
+    // The small line above the headline: greeting, prefix, then the role.
+    greeting: "Hi, I’m Risyad,",
+    rolePrefix: "a",
     // Click the role (or the object above it) to see the next one; left
     // alone, it moves on to the next one in this order (see autoShuffle).
     // shape: what the object turns into for that role. Ready: "cube",
@@ -47,11 +48,28 @@ export const site = {
     ],
     // Seconds of no interaction before the hero shows a random other role
     // on its own. 0 turns it off. Always off for reduced motion.
-    autoShuffle: 3,
-    // Each item is one line.
+    autoShuffle: 6,
+    // The headline. Each item starts on a new line.
     intro: [
-      "8+ years of shipping fintech and e-commerce products. Currently working for Indodana, #1 Financial service & BNPL app in Indonesia."
+      "Shipping fintech and e-commerce products used by millions",
     ],
+    // Logos under the intro, drifting slowly in a loop: white SVGs in /public/images/logos/, trimmed to
+    // the artwork. height: px on computers (tablets and phones show them at 80%); wide
+    // logos get less, compact ones more, so they all look the same size.
+    // Leave items empty ([]) to hide the row.
+    companies: {
+      label: "Worked with",
+      loop: 40, // seconds for one full round; higher is slower
+      items: [
+        { name: "Indodana", logo: "/images/logos/indodana.svg", height: 17 },
+        { name: "Bukalapak", logo: "/images/logos/bukalapak.svg", height: 18 },
+        { name: "IBM", logo: "/images/logos/ibm.svg", height: 22 },
+        { name: "Cermati", logo: "/images/logos/cermati.svg", height: 19 },
+        { name: "Kata.ai", logo: "/images/logos/kata.svg", height: 24 },
+        { name: "Lumina", logo: "/images/logos/lumina.svg", height: 20 },
+        { name: "Advotics", logo: "/images/logos/advotics.svg", height: 20 },
+      ],
+    },
     cta: { label: "See My Projects", href: "#projects" },
     object: true, // the rotating wireframe object; false to hide
   },
@@ -77,10 +95,10 @@ export const site = {
   // flattens as it arrives; the card underneath shrinks and darkens.
   // Sizes in svh (a share of the screen height).
   projectsStack: {
-    top: 15, // where the cards pin, from the top of the screen (svh)
-    height: 70, // card height (svh)
-    topPhone: 10, // the same two on screens under 900px wide
-    heightPhone: 80,
+    top: 20, // where the cards pin, from the top of the screen (svh)
+    height: 68, // card height (svh)
+    topPhone: 13, // the same two on screens under 900px wide
+    heightPhone: 76,
     gap: 18, // scroll between one card pinning and the next (svh)
     tilt: 28, // how far an incoming card leans back (degrees)
     shrink: 0.92, // size of the card underneath once covered
@@ -88,6 +106,7 @@ export const site = {
   },
 
   // ---- Projects -----------------------------------------------
+  projectsHeading: "Featured Projects", // title above the cards
   // The cards are in src/projects.json: edit them there, or in the browser
   // (npm run dev, then "Edit cards" on the home page). The fields:
   // Shown as a stack of large landscape cards, in this order: each one pins near the top and the next slides up over it. Each card is split: the thumbnail on the left half (the top on phones), the text on a grey panel beside it.
@@ -119,7 +138,7 @@ export const site = {
     // Each item is one paragraph.
     paragraphs: [
       "I design the moments where people make money decisions: picking a loan tenure, accepting a cash loan, managing their team’s insurance.",
-      "I work closely with PMs and engineers, and I judge my work by what it moves: revenue, conversion, adoption.",
+      "Currently at Indodana, the #1 financial service and BNPL app in Indonesia. I work closely with PMs and engineers, and I judge my work by what it moves: revenue, conversion, adoption.",
     ],
     photo: "/images/me.webp", // leave empty ("") to hide
     resume: "", // e.g. "/resume.pdf" — leave empty to hide the button
