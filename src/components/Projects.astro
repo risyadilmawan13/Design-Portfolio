@@ -61,8 +61,9 @@ const stackCss =
             {(p.company || p.year) && (
               <p class="meta">{p.company}{p.company && p.year && <Star class="badge" />}{" "}{p.year}</p>
             )}
-            <h3>{p.title}</h3>
-            {p.summary && <p class="summary">{p.summary}</p>}
+            {/* A word joiner after each hyphen keeps "e-commerce" on one line. */}
+            <h3>{p.title.replaceAll("-", "-\u2060")}</h3>
+            {p.summary && <p class="summary">{p.summary.replaceAll("-", "-\u2060")}</p>}
             {p.tags && p.tags.length > 0 && <ul class="tags">{p.tags.map((t) => <li>{t}</li>)}</ul>}
             {/* Looks like a link of its own; the whole slide is the link. */}
             <p class="details">

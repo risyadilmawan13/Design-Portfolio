@@ -4,8 +4,8 @@
 // src/case-studies/, src/projects.json and public/images/, and publishes them.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { access, mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { access, mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import sharp from "sharp";
@@ -13,6 +13,7 @@ import YAML from "yaml";
 
 const CONTENT = ["src/case-studies", "src/projects.json", "public/images"]; // all that Publish ever commits
 const MAX_UPLOAD = 95 * 1024 * 1024; // GitHub refuses files over 100 MB
+const SHOWN = [".png", ".jpg", ".jpeg", ".webp", ".avif", ".svg", ".gif", ".mp4", ".webm"]; // what browsers can show
 const FRONT = /^---\n([\s\S]*?)\n---[ \t]*(?=\n|$)/;
 
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
@@ -50,6 +51,23 @@ export default function editor() {
   const saveProjects = (projects) => replace(at("src/projects.json"), JSON.stringify(projects, null, 2) + "\n");
   const sameAsOpened = (now, opened) => {
     if (now !== opened) fail(409, "This file changed outside the editor. Copy anything you need, then reload.");
+  };
+
+  // The link to a file in public/images/ with exactly these bytes, if there is
+  // one: the picked path first, then the page's own folder, then the rest.
+  const findSame = async (data, dir, name) => {
+    const images = at("public/images");
+    const rank = (path) => (path === join(images, dir, name) ? 0 : dirname(path) === join(images, dir) ? 1 : 2);
+    const paths = (await readdir(images, { recursive: true }).catch(() => []))
+      .filter((f) => SHOWN.includes(extname(f).toLowerCase()))
+      .map((f) => join(images, f))
+      .sort((a, b) => rank(a) - rank(b));
+    for (const path of paths) {
+      const info = await stat(path);
+      if (info.isFile() && info.size === data.length && data.equals(await readFile(path))) {
+        return "/images/" + relative(images, path).split(sep).join("/");
+      }
+    }
   };
 
   const changes = async () => {
@@ -122,24 +140,29 @@ export default function editor() {
       await saveProjects([...projects, { year, title, company, thumbnail: "", summary: "", href: `/work/${slug}/` }]);
       return { slug };
     },
-    // Images are shrunk to at most 2080px wide and saved as WebP.
+    // A file that is already in public/images/ is used where it is, as it is.
+    // New images are shrunk to at most 2080px wide and saved as WebP.
     "POST /upload": async ({ query, bytes }) => {
       const name = query.get("name") ?? "";
       const dir = slugify(query.get("dir") ?? "");
       if (!dir) fail(400, "Unknown folder.");
       const ext = extname(name).toLowerCase();
       let data = await bytes();
+      const picked = await findSame(data, dir, name);
+      if (picked) return { src: picked };
       let out = ext;
       if ([".png", ".jpg", ".jpeg", ".webp", ".avif", ".tif", ".tiff"].includes(ext)) {
         data = await sharp(data).rotate().resize({ width: 2080, withoutEnlargement: true }).webp({ quality: 84 }).toBuffer()
           .catch(() => fail(415, `${name} isn't an image this can read.`));
         out = ".webp";
+        const converted = await findSame(data, dir, name); // the same original, added before
+        if (converted) return { src: converted };
       } else if (![".svg", ".gif", ".mp4", ".webm"].includes(ext)) {
         fail(415, `Can't use ${ext || "this file"}. Use PNG, JPG, WebP, AVIF, SVG, GIF, MP4 or WebM.`);
       }
       const base = slugify(name.slice(0, name.length - ext.length)) || "image";
       await mkdir(at("public/images", dir), { recursive: true });
-      // Never overwrite: photo.webp, photo-2.webp, ...
+      // A different file with a taken name never overwrites: photo.webp, photo-2.webp, ...
       for (let i = 1; ; i++) {
         const file = `${base}${i > 1 ? `-${i}` : ""}${out}`;
         try {

@@ -235,7 +235,8 @@ export async function editPage(slug: string, bar: HTMLElement) {
     node.setAttribute("aria-label", name);
     node.addEventListener("input", touch);
     node.addEventListener("keydown", (e) => e.key === "Enter" && e.preventDefault());
-    return () => node.textContent!.replace(/\s+/g, " ").trim();
+    // Without the word joiners the page adds after hyphens.
+    return () => node.textContent!.replace(/\u2060/g, "").replace(/\s+/g, " ").trim();
   };
   const find = (selector: string) => document.querySelector<HTMLElement>(selector)!;
   const kicker = find(".kicker");
@@ -332,7 +333,7 @@ export async function editPage(slug: string, bar: HTMLElement) {
   // ---- Toolbar over the selection, and table tools ----
   const tools = el("div", { class: "ed-tools", role: "toolbar", "aria-label": "Formatting" });
   const colour = el("input", { type: "color", title: "Pick a colour", "aria-label": "Pick a colour", value: "#ff5a5f" });
-  const paint = (color: string | null) => editor.chain().focus().setMark("bold", { color }).run();
+  const paint = (color: string) => editor.chain().focus().setMark("bold", { color }).run();
   // Without focus(), so the picker stays open while you try colours.
   colour.addEventListener("input", () => editor.commands.setMark("bold", { color: colour.value }));
   const hex = el("input", { type: "text", class: "ed-hex", placeholder: "#hex", title: "Type a hex colour, then Enter", "aria-label": "Hex colour", spellcheck: false });
@@ -359,10 +360,12 @@ export async function editPage(slug: string, bar: HTMLElement) {
     if (href) chain.setLink({ href }).run();
     else chain.unsetLink().run();
   };
-  const swatch = (color: string | null, name: string) => {
+  // The site's accent, saved by name so it follows the theme in site.config.ts.
+  const ACCENT = "var(--accent)";
+  const swatch = (color: string, name: string) => {
     const b = button("", () => paint(color), "ed-swatch", name);
     b.setAttribute("aria-label", name);
-    b.style.background = color ?? "var(--accent)";
+    b.style.background = color;
     return b;
   };
   const TEXT = [
@@ -373,7 +376,7 @@ export async function editPage(slug: string, bar: HTMLElement) {
     button("H2", () => editor.chain().focus().toggleHeading({ level: 2 }).run(), "", "Heading"),
     button("H3", () => editor.chain().focus().toggleHeading({ level: 3 }).run(), "", "Small heading"),
     button("❝", () => editor.chain().focus().toggleBlockquote().run(), "", "Quote"),
-    swatch(null, "Bold, normal colour"), swatch("#ffffff", "White"), swatch("#ff5a5f", "Red"), colour, hex,
+    swatch(ACCENT, "Green"), swatch("#ffffff", "White"), swatch("#ff5a5f", "Red"), colour, hex,
   ];
   const TABLE = [
     button("+ Row", () => editor.chain().focus().addRowAfter().run()),
@@ -415,7 +418,8 @@ export async function editPage(slug: string, bar: HTMLElement) {
     TEXT[4].classList.toggle("ed-active", editor.isActive("heading", { level: 2 }));
     TEXT[5].classList.toggle("ed-active", editor.isActive("heading", { level: 3 }));
     if (document.activeElement !== hex) {
-      hex.value = editor.getAttributes("bold").color ?? "";
+      const color = editor.getAttributes("bold").color;
+      hex.value = !color || color === ACCENT ? "" : color;
       hex.removeAttribute("aria-invalid");
     }
     const top = editor.view.coordsAtPos(selection.from);

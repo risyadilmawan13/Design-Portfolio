@@ -61,6 +61,7 @@ const cases = {
   "bold with a space at its edge": p(t("Done ", bold), t("then")),
   "bold and italic overlapping": p(t("a", { type: "italic" }), t("b", { type: "italic" }, bold), t("c", bold)),
   "colour": p(t("22%", { type: "bold", attrs: { color: "#FF5A5F" } }), t(" rate")),
+  "accent colour": p(t("22%", { type: "bold", attrs: { color: "var(--accent)" } }), t(" rate")),
   "tildes": p(t("~1% to ~2%, ~IDR 4.0B")),
   "one titled point": { type: "bulletList", content: [{ type: "listItem", content: [p(t("Lead.", bold), t(" text"))] }] },
   "one number card": { type: "tightList", attrs: { ordered: false, start: 1 }, content: [{ type: "tightItem", content: [t("35%", bold), t(" of")] }] },

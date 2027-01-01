@@ -35,6 +35,10 @@ const { Content } = entry;
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const src = (path: string) => (path.startsWith("/") ? base + path : path);
 const isVideo = project ? /\.(mp4|webm)$/i.test(project.thumbnail) : false;
+// The still whose edges fill the sides of the cover's frame.
+const still = project && (isVideo ? project.poster : project.thumbnail);
+// A word joiner after each hyphen keeps "e-commerce" on one line.
+const whole = (text?: string) => text?.replaceAll("-", "-\u2060");
 // Reading time at ~230 words a minute.
 const minutes = Math.max(1, Math.round(entry.rawContent().split(/\s+/).length / 230));
 ---
@@ -48,16 +52,16 @@ const minutes = Math.max(1, Math.round(entry.rawContent().split(/\s+/).length / 
   <main id="main" class="article">
     <header class="head col">
       <p class="kicker"><i class="badge" aria-hidden="true"></i>{cs.kicker}</p>
-      <h1>{cs.title}</h1>
-      <p class="dek">{cs.dek}</p>
+      <h1>{whole(cs.title)}</h1>
+      <p class="dek">{whole(cs.dek)}</p>
     </header>
 
     {project?.thumbnail && (
-      <figure class="cover">
+      <figure class="cover" style={still ? `--still:url("${encodeURI(src(still))}")` : undefined}>
         {isVideo ? (
-          <video src={src(project.thumbnail)} poster={project.poster ? src(project.poster) : undefined} muted loop playsinline autoplay aria-label={project.title}></video>
+          <video class="art" src={src(project.thumbnail)} poster={project.poster ? src(project.poster) : undefined} muted loop playsinline autoplay aria-label={project.title}></video>
         ) : (
-          <img src={src(project.thumbnail)} alt={project.title} />
+          <img class="art" src={src(project.thumbnail)} alt={project.title} />
         )}
       </figure>
     )}
@@ -224,8 +228,11 @@ const minutes = Math.max(1, Math.round(entry.rawContent().split(/\s+/).length / 
   .head > :nth-child(3) { animation-delay: 0.16s; }
   .head > :nth-child(4) { animation-delay: 0.24s; }
 
-  /* ---- Cover: the project's card loop, framed like the cards ---- */
+  /* ---- Cover: the project's whole 4:5 thumbnail. In the wide frame its
+     sides melt into the thumbnail's own edge colours; phones use a 4:5
+     frame instead. ---- */
   .cover {
+    position: relative;
     max-width: 880px;
     margin: clamp(40px, 6vh, 64px) auto 0;
     aspect-ratio: 5 / 4;
@@ -234,11 +241,35 @@ const minutes = Math.max(1, Math.round(entry.rawContent().split(/\s+/).length / 
     background: #3d3d3d;
     animation: enter 0.9s 0.3s var(--ease) both;
   }
-  .cover video,
-  .cover img {
-    width: 100%;
+  /* Each half: the outermost 2.5% of the thumbnail on that side, stretched
+     and blurred. Larger than the frame, to hide the blur's soft edge. */
+  .cover::before,
+  .cover::after {
+    content: "";
+    position: absolute;
+    inset: -30px 50% -30px -30px;
+    background: var(--still) 0 0 / 4000% 100%;
+    filter: blur(16px);
+  }
+  .cover::after {
+    inset: -30px -30px -30px 50%;
+    background-position: 100% 0;
+  }
+  .cover .art {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 50%;
     height: 100%;
+    aspect-ratio: 4 / 5;
+    translate: -50% 0;
     object-fit: cover;
+    mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  }
+  @media (max-width: 640px) {
+    .cover { aspect-ratio: 4 / 5; }
+    .cover::before, .cover::after { display: none; }
+    .cover .art { mask-image: none; }
   }
 
   /* ---- Project facts ---- */

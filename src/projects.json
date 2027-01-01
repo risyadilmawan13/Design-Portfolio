@@ -9,8 +9,8 @@
     "href": "/work/pricing-urgency/",
     "tags": [
       "Mobile App",
-      "Cash Loan",
       "Research",
+      "Cash Loan",
       "A/B Test"
     ]
   },
@@ -33,11 +33,13 @@
     "year": "2024",
     "title": "Convert Tenure",
     "company": "Indodana",
-    "thumbnail": "/images/convert-tenure/hero.webp",
+    "thumbnail": "/images/convert-tenure/convert-tenure-2.mp4",
+    "poster": "/images/convert-tenure/convert-tenure.webp",
     "summary": "Letting PayLater users stretch a bill into smaller installments.",
     "href": "/work/convert-tenure/",
     "tags": [
       "Mobile App",
+      "B2C",
       "PayLater",
       "Conversion"
     ]
@@ -53,7 +55,8 @@
     "tags": [
       "Desktop Web",
       "B2B",
-      "Insurance"
+      "Insurance",
+      "0→1 Product"
     ]
   }
 ]

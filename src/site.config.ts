@@ -61,16 +61,17 @@ export const site = {
       label: "Worked with",
       loop: 40, // seconds for one full round; higher is slower
       items: [
-        { name: "Indodana", logo: "/images/logos/indodana.svg", height: 17 },
-        { name: "Bukalapak", logo: "/images/logos/bukalapak.svg", height: 18 },
+        { name: "Indodana", logo: "/images/logos/indodana.svg", height: 20 },
+        { name: "Bukalapak", logo: "/images/logos/bukalapak.svg", height: 20 },
         { name: "IBM", logo: "/images/logos/ibm.svg", height: 22 },
-        { name: "Cermati", logo: "/images/logos/cermati.svg", height: 19 },
+        { name: "Cermati", logo: "/images/logos/cermati.svg", height: 20 },
+        { name: "Dekoruma", logo: "/images/logos/dekoruma.svg", height: 20 },
         { name: "Kata.ai", logo: "/images/logos/kata.svg", height: 24 },
         { name: "Lumina", logo: "/images/logos/lumina.svg", height: 20 },
         { name: "Advotics", logo: "/images/logos/advotics.svg", height: 20 },
       ],
     },
-    cta: { label: "See My Projects", href: "#projects", scroll: 1.4 }, // scroll: seconds to glide there
+    cta: { label: "Featured Projects", href: "#projects", scroll: 1.4 }, // scroll: seconds to glide there
     // Second button. Its link is about.resume below; while that is empty
     // the button shows only in npm run dev, never on the live site.
     resumeLabel: "View Resume",
@@ -118,7 +119,7 @@ export const site = {
       "Currently at Indodana, the #1 financial service and BNPL app in Indonesia. I work closely with PMs and engineers, and I judge my work by what it moves: revenue, conversion, adoption.",
     ],
     photo: "/images/me.webp", // leave empty ("") to hide
-    resume: "", // e.g. "/resume.pdf" — also the hero's "View Resume"; leave empty to hide both
+    resume: "https://drive.google.com/file/d/1px6fELjwddO7lP_SRYs6bQxFD_8qdBis/view?usp=sharing", // e.g. "/resume.pdf" — also the hero's "View Resume"; leave empty to hide both
   },
 
   // ---- Contact ------------------------------------------------
